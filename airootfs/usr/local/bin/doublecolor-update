@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""Одноразовое приложение обновления оболочки DoubleColor OS из GitHub.
+
+Обновляет только слой оформления и скриптов DoubleColor (брендинг, меню,
+темы GRUB и Plymouth, «О системе», автозапуск звука, os-release). Пакеты
+Arch и ядро не трогает — для них есть pacman.
+
+С версии x.0.2911.1 beta обновление встроено в систему, отдельное
+приложение не нужно: в этом случае окно сразу сообщает об этом и выходит.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import urllib.request
+import zipfile
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import GLib, Gtk
+
+REPO = "phronya/DoubleColor-OS"
+API = "https://api.github.com"
+RAW = "https://raw.githubusercontent.com"
+BUILTIN_FROM = (0, 2911, 1)
+STATE_DIR = "/var/lib/doublecolor"
+STATE_FILE = os.path.join(STATE_DIR, "installed-commit")
+OS_RELEASE = "/usr/lib/os-release"
+
+
+def read_version():
+    version = ""
+    try:
+        with open(OS_RELEASE, encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("VERSION="):
+                    version = line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return version
+
+
+def version_tuple(text):
+    cleaned = text.replace("x.", "", 1) if text.startswith("x.") else text
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", cleaned)
+    if not match:
+        return None
+    return tuple(int(part) for part in match.groups())
+
+
+def http_get(url, timeout=25):
+    request = urllib.request.Request(url, headers={"User-Agent": "doublecolor-update"})
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return response.read()
+
+
+def installed_commit():
+    try:
+        with open(STATE_FILE, encoding="utf-8") as fh:
+            return fh.read().strip()
+    except OSError:
+        return ""
+
+
+def latest_commit():
+    data = json.loads(http_get("%s/repos/%s/commits/main" % (API, REPO)))
+    return {
+        "sha": data["sha"],
+        "date": data["commit"]["committer"]["date"],
+        "message": data["commit"]["message"].splitlines()[0],
+    }
+
+
+def remote_version(sha):
+    try:
+        return http_get("%s/%s/%s/VERSION" % (RAW, REPO, sha)).decode("utf-8").strip()
+    except Exception:
+        return ""
+
+
+APPLY_SCRIPT = r"""#!/bin/sh
+set -eu
+STAGE="$1"
+SHA="$2"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP="/var/backups/doublecolor"
+mkdir -p "$BACKUP" /var/lib/doublecolor
+
+tar -czf "$BACKUP/shell-$STAMP.tar.gz" \
+    /usr/share/doublecolor \
+    /usr/local/bin/doublecolor-about \
+    /usr/local/bin/doublecolor-audio-start \
+    /etc/xdg/menus/plasma-applications.menu \
+    /etc/xdg/autostart/doublecolor-audio.desktop \
+    /usr/lib/os-release 2>/dev/null || true
+
+BRAND="$STAGE/airootfs/usr/share/doublecolor/branding"
+mkdir -p /usr/share/doublecolor
+cp -a "$BRAND/." /usr/share/doublecolor/branding/
+
+[ -f "$STAGE/airootfs/usr/local/bin/doublecolor-about" ] && \
+    install -Dm755 "$STAGE/airootfs/usr/local/bin/doublecolor-about" /usr/local/bin/doublecolor-about
+[ -f "$STAGE/airootfs/usr/share/doublecolor/branding/audio/doublecolor-audio-start" ] && \
+    install -Dm755 "$STAGE/airootfs/usr/share/doublecolor/branding/audio/doublecolor-audio-start" \
+        /usr/local/bin/doublecolor-audio-start
+[ -f "$STAGE/airootfs/etc/xdg/menus/plasma-applications.menu" ] && \
+    install -Dm644 "$STAGE/airootfs/etc/xdg/menus/plasma-applications.menu" \
+        /etc/xdg/menus/plasma-applications.menu
+[ -f "$STAGE/airootfs/etc/xdg/autostart/doublecolor-audio.desktop" ] && \
+    install -Dm644 "$STAGE/airootfs/etc/xdg/autostart/doublecolor-audio.desktop" \
+        /etc/xdg/autostart/doublecolor-audio.desktop
+
+if [ -d /boot/grub/themes/doublecolor ]; then
+    cp -a "$BRAND/grub/." /boot/grub/themes/doublecolor/
+fi
+
+[ -f "$BRAND/os-release" ] && install -Dm644 "$BRAND/os-release" /usr/lib/os-release
+[ -f "$BRAND/lsb-release" ] && install -Dm644 "$BRAND/lsb-release" /etc/lsb-release
+[ -f "$BRAND/issue" ] && install -Dm644 "$BRAND/issue" /etc/issue
+
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q || true
+command -v gtk-update-icon-cache >/dev/null 2>&1 && \
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+if [ -f /etc/default/grub ] && [ -f /boot/grub/grub.cfg ]; then
+    grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 || true
+fi
+systemctl daemon-reload 2>/dev/null || true
+
+echo "$SHA" > /var/lib/doublecolor/installed-commit
+echo "Готово: оболочка обновлена, копия прежних файлов в $BACKUP/shell-$STAMP.tar.gz"
+"""
+
+
+class Window(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Обновление DoubleColor OS")
+        self.set_default_size(620, 460)
+        self.set_border_width(14)
+
+        self.version = read_version()
+        self.parsed = version_tuple(self.version)
+        self.target = None
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.add(box)
+
+        title = Gtk.Label()
+        title.set_markup("<b>Обновление оболочки DoubleColor OS</b>")
+        title.set_xalign(0)
+        box.pack_start(title, False, False, 0)
+
+        self.info = Gtk.Label()
+        self.info.set_xalign(0)
+        self.info.set_line_wrap(True)
+        box.pack_start(self.info, False, False, 0)
+
+        self.log = Gtk.TextView()
+        self.log.set_editable(False)
+        self.log.set_cursor_visible(False)
+        self.log.set_monospace(True)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_hexpand(True)
+        scroller.set_vexpand(True)
+        scroller.add(self.log)
+        box.pack_start(scroller, True, True, 0)
+
+        buttons = Gtk.Box(spacing=8)
+        box.pack_start(buttons, False, False, 0)
+
+        self.check_button = Gtk.Button(label="Проверить обновления")
+        self.check_button.connect("clicked", self.on_check)
+        buttons.pack_start(self.check_button, False, False, 0)
+
+        self.apply_button = Gtk.Button(label="Обновить")
+        self.apply_button.set_sensitive(False)
+        self.apply_button.connect("clicked", self.on_apply)
+        buttons.pack_start(self.apply_button, False, False, 0)
+
+        close_button = Gtk.Button(label="Закрыть")
+        close_button.connect("clicked", lambda *_: Gtk.main_quit())
+        buttons.pack_end(close_button, False, False, 0)
+
+        self.updating = False
+        self.write("Версия системы: %s" % (self.version or "неизвестна"))
+
+        if self.parsed and self.parsed >= BUILTIN_FROM:
+            self.info.set_text(
+                "Для этой версии обновление уже встроено в систему — "
+                "отдельное приложение не нужно."
+            )
+            self.check_button.set_sensitive(False)
+        else:
+            self.info.set_text(
+                "Обновляется только оболочка DoubleColor: брендинг, меню, темы, "
+                "скрипты. Пакеты Arch не затрагиваются."
+            )
+
+    def write(self, line):
+        def append():
+            buffer = self.log.get_buffer()
+            buffer.insert(buffer.get_end_iter(), line + "\n")
+            mark = buffer.create_mark(None, buffer.get_end_iter(), False)
+            self.log.scroll_mark_onscreen(mark)
+        GLib.idle_add(append)
+
+    def run_async(self, func):
+        thread = threading.Thread(target=func, daemon=True)
+        thread.start()
+
+    def on_check(self, *_):
+        self.check_button.set_sensitive(False)
+        self.apply_button.set_sensitive(False)
+        self.write("Проверяю GitHub…")
+        self.run_async(self._check)
+
+    def _check(self):
+        try:
+            commit = latest_commit()
+            self.target = commit
+            remote = remote_version(commit["sha"])
+            current = installed_commit()
+            self.write("Последний коммит: %s" % commit["sha"][:10])
+            self.write("Дата: %s" % commit["date"])
+            self.write("Сообщение: %s" % commit["message"])
+            if remote:
+                self.write("Версия в репозитории: %s" % remote)
+            if current and current == commit["sha"]:
+                self.write("Оболочка уже соответствует репозиторию.")
+            else:
+                self.write("Доступно обновление оболочки.")
+                GLib.idle_add(self.apply_button.set_sensitive, True)
+        except Exception as exc:
+            self.write("Ошибка проверки: %s" % exc)
+        finally:
+            GLib.idle_add(self.check_button.set_sensitive, True)
+
+    def on_apply(self, *_):
+        if self.updating or not self.target:
+            return
+        self.updating = True
+        self.apply_button.set_sensitive(False)
+        self.write("Скачиваю архив…")
+        self.run_async(self._apply)
+
+    def _apply(self):
+        sha = self.target["sha"]
+        staging = tempfile.mkdtemp(prefix="doublecolor-update-")
+        try:
+            blob = http_get("%s/repos/%s/zipball/%s" % (API, REPO, sha), timeout=300)
+            archive = os.path.join(staging, "update.zip")
+            with open(archive, "wb") as fh:
+                fh.write(blob)
+            with zipfile.ZipFile(archive) as zf:
+                zf.extractall(staging)
+            roots = [name for name in os.listdir(staging)
+                     if os.path.isdir(os.path.join(staging, name))]
+            if not roots:
+                raise RuntimeError("в архиве нет каталога с файлами")
+            root = os.path.join(staging, roots[0])
+
+            script = os.path.join(staging, "apply.sh")
+            with open(script, "w", encoding="utf-8") as fh:
+                fh.write(APPLY_SCRIPT)
+            os.chmod(script, 0o755)
+
+            if os.geteuid() == 0:
+                command = ["/bin/sh", script, root, sha]
+            else:
+                command = ["pkexec", "/bin/sh", script, root, sha]
+
+            self.write("Применяю обновление…")
+            proc = subprocess.run(command, capture_output=True, text=True)
+            for line in (proc.stdout or "").splitlines():
+                self.write(line)
+            if proc.returncode != 0:
+                for line in (proc.stderr or "").splitlines():
+                    self.write(line)
+                raise RuntimeError("обновление завершилось с кодом %s" % proc.returncode)
+            self.write("Обновление установлено. Перезагрузка не требуется.")
+        except Exception as exc:
+            self.write("Ошибка обновления: %s" % exc)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+            self.updating = False
+            GLib.idle_add(self.apply_button.set_sensitive, True)
+
+
+def main():
+    window = Window()
+    window.connect("destroy", Gtk.main_quit)
+    window.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

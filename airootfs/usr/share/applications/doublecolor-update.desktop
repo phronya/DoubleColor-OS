@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Обновление DoubleColor OS
+Name[en]=DoubleColor OS Update
+Comment=Обновление оболочки системы из GitHub
+Comment[en]=Update the system shell from GitHub
+Exec=/usr/local/bin/doublecolor-update
+Icon=doublecolor
+Terminal=false
+Categories=System;Settings;
+Keywords=обновление;update;github;
+StartupNotify=true
