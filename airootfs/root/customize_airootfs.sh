@@ -50,13 +50,15 @@ cat > /etc/systemd/system/doublecolor-shutdown-splash.service <<'SPLASH'
 [Unit]
 Description=Заставка DoubleColor при выключении
 DefaultDependencies=no
-Before=shutdown.target
+Before=systemd-poweroff.service systemd-halt.service systemd-reboot.service
 After=display-manager.service
 Conflicts=plymouth-poweroff.service plymouth-halt.service plymouth-reboot.service
 
 [Service]
 Type=forking
-ExecStart=/usr/bin/plymouthd --mode=shutdown --attach-to-session
+StandardInput=tty
+TTYPath=/dev/tty1
+ExecStart=/usr/bin/plymouthd --mode=shutdown
 ExecStartPost=-/usr/bin/plymouth show-splash
 RemainAfterExit=yes
 
