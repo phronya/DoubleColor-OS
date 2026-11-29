@@ -24,7 +24,7 @@ if [ -f "$TARGET/etc/os-release" ] && [ ! -L "$TARGET/etc/os-release" ]; then
 fi
 install -Dm644 "$BRAND/lsb-release" "$TARGET/etc/lsb-release"
 install -Dm644 "$BRAND/issue" "$TARGET/etc/issue"
-say "/usr/lib/os-release (x.0.2811.0 beta)"
+say "/usr/lib/os-release (x.0.2911.1 beta)"
 
 # --- быстрое выключение ---------------------------------------------------
 install -Dm644 "$BRAND/systemd/10-doublecolor.conf" \

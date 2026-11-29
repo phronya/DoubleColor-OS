@@ -5,8 +5,8 @@
 темы GRUB и Plymouth, «О системе», автозапуск звука, os-release). Пакеты
 Arch и ядро не трогает — для них есть pacman.
 
-С версии x.0.2911.1 beta обновление встроено в систему, отдельное
-приложение не нужно: в этом случае окно сразу сообщает об этом и выходит.
+Начиная с x.0.2911.1 beta это приложение входит в состав системы
+и является штатной кнопкой обновления оболочки.
 """
 
 import json
@@ -28,7 +28,6 @@ from gi.repository import GLib, Gtk
 REPO = "phronya/DoubleColor-OS"
 API = "https://api.github.com"
 RAW = "https://raw.githubusercontent.com"
-BUILTIN_FROM = (0, 2911, 1)
 STATE_DIR = "/var/lib/doublecolor"
 STATE_FILE = os.path.join(STATE_DIR, "installed-commit")
 OS_RELEASE = "/usr/lib/os-release"
@@ -189,17 +188,10 @@ class Window(Gtk.Window):
         self.updating = False
         self.write("Версия системы: %s" % (self.version or "неизвестна"))
 
-        if self.parsed and self.parsed >= BUILTIN_FROM:
-            self.info.set_text(
-                "Для этой версии обновление уже встроено в систему — "
-                "отдельное приложение не нужно."
-            )
-            self.check_button.set_sensitive(False)
-        else:
-            self.info.set_text(
-                "Обновляется только оболочка DoubleColor: брендинг, меню, темы, "
-                "скрипты. Пакеты Arch не затрагиваются."
-            )
+        self.info.set_text(
+            "Обновляется только оболочка DoubleColor: брендинг, меню, темы, "
+            "скрипты. Пакеты Arch не затрагиваются."
+        )
 
     def write(self, line):
         def append():
