@@ -190,9 +190,10 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 sleep 2
 
+run wipefs -a "$ESP_PART" "$ROOT_PART" "$DATA_PART"
 run mkfs.fat -F32 -n ESP "$ESP_PART"
 run mkfs.ext4 -L "$LABEL" -F "$ROOT_PART"
-run mkfs.exfat -n DATA "$DATA_PART"
+run mkfs.exfat -F -n DATA "$DATA_PART"
 
 # ---------- монтирование ----------
 say "2/6: монтирование"
