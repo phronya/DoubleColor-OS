@@ -1,28 +1,24 @@
 # DoubleColor OS
 
-**Версия: x.0.02711.0**
+**Версия: x.0.02911.0 beta edition **
 
 Рабочий дистрибутив на базе Arch Linux: KDE Plasma (Wayland) + SDDM, ядро `linux-zen`,
 ZRAM вместо swap на диске, Wine для 32- и 64-битных Windows-приложений, скрипт монитора нагрузки.
 
-Минимальные системные требования для работоспособности операционной системы: **2 ядра, 4 ГБ ОЗУ, от 20 ГБ свободного места на диске.**
+Ниже список системных требований для работоспособности операционной системы:
 
----
-
-## Что внутри
-
-| Компонент | Решение | Почему так |
+|  | Minimal | Recommended |
 |---|---|---|
-| Ядро | `linux-zen` | отзывчивость десктопа, low-latency |
-| Рабочая среда | KDE Plasma (Wayland) + SDDM | интерфейс как в Windows 10: панель, меню, виджеты, анимации |
-| Браузер | `chromium` + `install-chrome.sh` | Chrome ставится одной командой из AUR |
-| Сеть | NetworkManager + `plasma-nm`, `bluedevil` | Wi-Fi, Ethernet, Bluetooth в трее |
-| Перо | `libwacom` + `kcm_tablet` (`plasma-desktop`) | настройка пера и планшета в параметрах системы |
-| Память | `zram-generator`, `zram-size = ram` | при 4 ГБ это не ускорение, а необходимость |
-| SSD | `fstrim.timer` | еженедельный TRIM |
-| Windows-софт | `wine` + `wine-mono` + `winetricks` | x64 и x86 через new WoW64 |
-| Мониторинг | `btop` (`~/.local/bin/sysmon.sh`) | окно 1000×700 из терминала |
-| Журнал | 100 МБ максимум | не раздувается на маленьком диске |
+| ПК | (x86_64) x64 bit system, UEFI or BIOS | UEFI or better |
+| ОЗУ | 2 GB | 4 GB or more |
+| Браузер | `chromium` + `install-chrome.sh`  Chrome ставится одной командой из AUR |
+| Сеть | NetworkManager + `plasma-nm`, `bluedevil`  Wi-Fi, Ethernet, Bluetooth в трее |
+| Перо | `libwacom` + `kcm_tablet` (`plasma-desktop`)  настройка пера и планшета в параметрах системы |
+| ПЗУ | от 20 ГБ свободного места | от 50 ГБ свободного места |
+| SSD | `fstrim.timer`  еженедельный TRIM |
+| Windows-софт | `wine` + `wine-mono` + `winetricks`  x64 и x86 через new WoW64 |
+| Мониторинг | `btop` (`~/.local/bin/sysmon.sh`)  окно 1000×700 из терминала |
+| Журнал | 100 МБ максимум  не раздувается на маленьком диске |
 
 Ядро `linux-zen`, `plasma-desktop`, `konsole`, `pipewire`, `libreoffice-fresh`,
 `chromium`, `zathura`, `cups`, `sane`, `remmina`, `keepassxc`, `archinstall` на Live.
