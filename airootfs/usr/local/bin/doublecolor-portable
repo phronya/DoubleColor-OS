@@ -230,6 +230,21 @@ copy_file "$PORTABLE_CONF"                          /etc/mkinitcpio.conf
 echo "   /etc/skel"
 cp -a /etc/skel/. "$TARGET/etc/skel/"
 
+for app in doublecolor-update doublecolor-one-updater; do
+    if [ -f "/usr/local/bin/$app" ]; then
+        install -Dm755 "/usr/local/bin/$app" "$TARGET/usr/local/bin/$app"
+        echo "   /usr/local/bin/$app"
+    fi
+done
+
+for entry in doublecolor-update doublecolor-one-updater; do
+    if [ -f "/usr/share/applications/$entry.desktop" ]; then
+        install -Dm644 "/usr/share/applications/$entry.desktop" \
+            "$TARGET/usr/share/applications/$entry.desktop"
+        echo "   /usr/share/applications/$entry.desktop"
+    fi
+done
+
 echo "   /etc/sudoers.d/10-wheel"
 install -d -m 750 "$TARGET/etc/sudoers.d"
 printf '%%wheel ALL=(ALL:ALL) ALL\n' > "$TARGET/etc/sudoers.d/10-wheel"
