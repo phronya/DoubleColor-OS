@@ -230,20 +230,16 @@ copy_file "$PORTABLE_CONF"                          /etc/mkinitcpio.conf
 echo "   /etc/skel"
 cp -a /etc/skel/. "$TARGET/etc/skel/"
 
-for app in doublecolor-update doublecolor-one-updater; do
-    if [ -f "/usr/local/bin/$app" ]; then
-        install -Dm755 "/usr/local/bin/$app" "$TARGET/usr/local/bin/$app"
-        echo "   /usr/local/bin/$app"
-    fi
-done
+if [ -f /usr/local/bin/doublecolor-update ]; then
+    install -Dm755 /usr/local/bin/doublecolor-update "$TARGET/usr/local/bin/doublecolor-update"
+    echo "   /usr/local/bin/doublecolor-update (штатный обновлятор)"
+fi
 
-for entry in doublecolor-update doublecolor-one-updater; do
-    if [ -f "/usr/share/applications/$entry.desktop" ]; then
-        install -Dm644 "/usr/share/applications/$entry.desktop" \
-            "$TARGET/usr/share/applications/$entry.desktop"
-        echo "   /usr/share/applications/$entry.desktop"
-    fi
-done
+if [ -f /usr/share/applications/doublecolor-update.desktop ]; then
+    install -Dm644 /usr/share/applications/doublecolor-update.desktop \
+        "$TARGET/usr/share/applications/doublecolor-update.desktop"
+    echo "   /usr/share/applications/doublecolor-update.desktop"
+fi
 
 echo "   /etc/sudoers.d/10-wheel"
 install -d -m 750 "$TARGET/etc/sudoers.d"
@@ -279,6 +275,7 @@ for unit in NetworkManager.service bluetooth.service cups.socket \
             fstrim.timer paccache.timer; do
     systemctl enable "$unit" 2>/dev/null || echo "   пропущено: $unit"
 done
+systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
 systemctl set-default graphical.target
 systemctl daemon-reload
 '
