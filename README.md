@@ -1,6 +1,6 @@
 # DoubleColor OS
 
-**Версия: x.0.02911.0 beta edition **
+**Версия: DC 0.1.12 beta edition**
 
 Рабочий дистрибутив на базе Arch Linux: KDE Plasma (Wayland) + SDDM, ядро `linux-zen`,
 ZRAM вместо swap на диске, Wine для 32- и 64-битных Windows-приложений, скрипт монитора нагрузки.
