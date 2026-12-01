@@ -36,7 +36,7 @@ say "/etc/systemd/system.conf.d, system-shutdown"
 # --- заставка загрузки и выключения --------------------------------------
 install -Dm644 "$BRAND/plymouth/plymouthd.conf" "$TARGET/etc/plymouth/plymouthd.conf"
 install -d "$TARGET/usr/share/plymouth/themes/doublecolor"
-for file in doublecolor.plymouth doublecolor.script logo.png panel.png bar.png bar_bg.png; do
+for file in doublecolor.plymouth doublecolor.script logo.png ring_left.png ring_right.png bar.png bar_bg.png; do
     install -m644 "$BRAND/plymouth/$file" \
         "$TARGET/usr/share/plymouth/themes/doublecolor/$file"
 done
@@ -53,6 +53,16 @@ say "/usr/local/bin/doublecolor-about"
 install -Dm755 "$BRAND/audio/doublecolor-audio-start" "$TARGET/usr/local/bin/doublecolor-audio-start"
 install -Dm644 "$BRAND/audio/doublecolor-audio.desktop" "$TARGET/etc/xdg/autostart/doublecolor-audio.desktop"
 say "автозапуск звука (PipeWire, WirePlumber)"
+
+# --- настройки: прокси и масштаб интерфейса ------------------------------
+for tool in doublecolor-proxy doublecolor-scale; do
+    [ -f "/usr/local/bin/$tool" ] && \
+        install -Dm755 "/usr/local/bin/$tool" "$TARGET/usr/local/bin/$tool"
+    [ -f "/usr/share/applications/$tool.desktop" ] && \
+        install -Dm644 "/usr/share/applications/$tool.desktop" \
+            "$TARGET/usr/share/applications/$tool.desktop"
+    say "/usr/local/bin/$tool"
+done
 
 # --- единый список приложений --------------------------------------------
 install -Dm644 "$BRAND/menus/plasma-applications.menu" \
@@ -73,22 +83,21 @@ if [ -f "$TARGET/etc/default/grub" ] || [ -d "$TARGET/boot/grub" ]; then
     say "/boot/grub/themes/doublecolor, /etc/default/grub"
 fi
 
-# --- запасной пункт «Безопасная графика» в меню установленной системы ------
-if [ -d "$TARGET/boot/grub" ] && [ -f "$TARGET/etc/grub.d/41_custom" ]; then
-    uuid="$(findmnt -no UUID "$TARGET" 2>/dev/null || true)"
-    kernel="$(ls "$TARGET"/boot/vmlinuz-* 2>/dev/null | head -n1 || true)"
-    if [ -n "$uuid" ] && [ -n "$kernel" ]; then
-        kernel="/${kernel##*/}"
-        initrd="${kernel/vmlinuz-/initramfs-}.img"
-        cat > "$TARGET/boot/grub/custom.cfg" <<CUSTOM
-menuentry "Безопасная графика (nomodeset)" --id doublecolor-safe {
-    search --no-floppy --set=root --file ${kernel}
-    linux ${kernel} root=UUID=${uuid} rw nomodeset nowatchdog
-    initrd ${initrd}
-}
-CUSTOM
-        say "/boot/grub/custom.cfg (пункт «Безопасная графика»)"
+# --- меню установленной системы: обычный запуск, безопасная графика,
+#     диагностика, перезагрузка (пункты из $BRAND/grub/40_custom) ------------
+if [ -d "$TARGET/boot/grub" ] && [ -f "$BRAND/grub/40_custom" ]; then
+    install -Dm755 "$BRAND/grub/40_custom" "$TARGET/etc/grub.d/40_custom"
+    grub_uuid="$(findmnt -no UUID "$TARGET" 2>/dev/null || true)"
+    if [ -n "$grub_uuid" ]; then
+        sed -i "s/@ROOTUUID@/${grub_uuid}/g" "$TARGET/etc/grub.d/40_custom"
     fi
+    for script in 10_linux 20_linux_xen 30_os-prober 30_uefi-firmware 31_efi_bootnext; do
+        if [ -f "$TARGET/etc/grub.d/$script" ]; then
+            chmod -x "$TARGET/etc/grub.d/$script"
+        fi
+    done
+    rm -f "$TARGET/boot/grub/custom.cfg"
+    say "/etc/grub.d/40_custom (обычный запуск, безопасная графика, диагностика)"
 fi
 
 exit 0

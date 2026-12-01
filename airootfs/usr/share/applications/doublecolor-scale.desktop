@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Масштаб интерфейса
+Name[en]=Interface scale
+Comment=Крупнее или мельче окна и элементы
+Comment[en]=Scale windows and widgets
+Exec=/usr/local/bin/doublecolor-scale
+Icon=preferences-desktop-display
+Terminal=false
+Categories=Settings;

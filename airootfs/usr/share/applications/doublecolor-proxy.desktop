@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Прокси
+Name[en]=Proxy
+Comment=Настроить системный прокси
+Comment[en]=Set the system proxy
+Exec=/usr/local/bin/doublecolor-proxy
+Icon=preferences-system-network
+Terminal=false
+Categories=Settings;Network;

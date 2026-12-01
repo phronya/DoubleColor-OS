@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Масштабирование интерфейса DoubleColor OS.
+
+Меняет масштаб всего сеанса — панелей, окон и элементов внутри окон:
+на Wayland через kscreen-doctor (Plasma), иначе переменными окружения
+для Qt/GTK. Настройка сохраняется для следующих входов.
+"""
+
+import json
+import os
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+
+ENV_DIR = os.path.expanduser("~/.config/environment.d")
+ENV_FILE = os.path.join(ENV_DIR, "90-doublecolor-scale.conf")
+SCALES = ["1.0", "1.25", "1.5", "1.75", "2.0"]
+
+
+def have(tool):
+    return subprocess.run(["which", tool], capture_output=True).returncode == 0
+
+
+def outputs():
+    if not have("kscreen-doctor"):
+        return []
+    try:
+        raw = subprocess.run(["kscreen-doctor", "-j"], capture_output=True,
+                             text=True, timeout=10).stdout
+        data = json.loads(raw)
+    except Exception:
+        return []
+    return [(out.get("name", ""), str(out.get("scale", "1.0")))
+            for out in data.get("outputs", []) if out.get("name")]
+
+
+def write_env(scale, wayland):
+    os.makedirs(ENV_DIR, exist_ok=True)
+    lines = ["QT_SCALE_FACTOR=%s\n" % scale, "GDK_SCALE=%s\n" % scale]
+    if not wayland:
+        lines.append("GDK_DPI_SCALE=1\n")
+    with open(ENV_FILE, "w", encoding="utf-8") as fh:
+        fh.writelines(lines)
+
+
+class Window(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Масштаб интерфейса")
+        self.set_default_size(440, 200)
+        self.set_border_width(14)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.add(box)
+
+        title = Gtk.Label()
+        title.set_markup("<b>Масштаб интерфейса</b>")
+        title.set_xalign(0)
+        box.pack_start(title, False, False, 0)
+
+        self.info = Gtk.Label(xalign=0)
+        self.info.set_line_wrap(True)
+        box.pack_start(self.info, False, False, 0)
+
+        self.scale = Gtk.ComboBoxText()
+        for value in SCALES:
+            self.scale.append(value, value)
+        current = self.current_scale()
+        self.scale.set_active_id(current if current in SCALES else "1.0")
+        box.pack_start(self.scale, False, False, 0)
+
+        self.status = Gtk.Label(xalign=0)
+        self.status.set_line_wrap(True)
+        box.pack_start(self.status, False, False, 0)
+
+        buttons = Gtk.Box(spacing=8)
+        box.pack_end(buttons, False, False, 0)
+
+        apply_btn = Gtk.Button(label="Применить")
+        apply_btn.connect("clicked", self.on_apply)
+        buttons.pack_start(apply_btn, False, False, 0)
+
+        close = Gtk.Button(label="Закрыть")
+        close.connect("clicked", lambda *_: Gtk.main_quit())
+        buttons.pack_end(close, False, False, 0)
+
+        self.refresh_info()
+
+    def current_scale(self):
+        found = outputs()
+        return found[0][1] if found else "1.0"
+
+    def refresh_info(self):
+        found = outputs()
+        if found:
+            text = ", ".join("%s: %s" % (name, scale) for name, scale in found)
+            self.info.set_text("Экраны: %s" % text)
+        else:
+            self.info.set_text("Экраны Plasma не найдены — масштаб применится "
+                               "к приложениям Qt/GTK при следующем входе.")
+
+    def on_apply(self, *_):
+        value = self.scale.get_active_id() or "1.0"
+        found = outputs()
+        if not found:
+            write_env(value, wayland=False)
+            self.status.set_text("Сохранено: %s. Перезайдите в сеанс." % value)
+            return
+        failed = []
+        for name, _scale in found:
+            proc = subprocess.run(["kscreen-doctor", "output.%s.scale.%s" % (name, value)],
+                                  capture_output=True, text=True)
+            if proc.returncode != 0:
+                failed.append(name)
+        write_env(value, wayland=True)
+        if failed:
+            self.status.set_text("Не удалось применить к: %s" % ", ".join(failed))
+        else:
+            self.status.set_text("Масштаб %s применён ко всем экранам." % value)
+        self.refresh_info()
+
+
+def main():
+    window = Window()
+    window.connect("destroy", Gtk.main_quit)
+    window.show_all()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

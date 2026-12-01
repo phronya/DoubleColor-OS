@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Настройка системного прокси в DoubleColor OS.
+
+Пишет переменные окружения в ~/.config/environment.d и, если есть Plasma,
+настройки прокси для KIO. Приложению достаточно перезапуститься — новые
+переменные подхватываются при следующем входе в сеанс.
+"""
+
+import os
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+
+ENV_DIR = os.path.expanduser("~/.config/environment.d")
+ENV_FILE = os.path.join(ENV_DIR, "90-doublecolor-proxy.conf")
+NO_PROXY = "localhost,127.0.0.1,::1,*.local"
+
+
+def kde_tool():
+    for name in ("kwriteconfig6", "kwriteconfig5"):
+        if subprocess.run(["which", name], capture_output=True).returncode == 0:
+            return name
+    return None
+
+
+def kde_set(proxy_type, url):
+    tool = kde_tool()
+    if not tool:
+        return
+    subprocess.run([tool, "--file", "kioslaverc", "--group", "Proxy Settings",
+                    "--key", "ProxyType", str(proxy_type)], check=False)
+    if proxy_type:
+        for key in ("httpProxy", "httpsProxy", "ftpProxy", "socksProxy"):
+            subprocess.run([tool, "--file", "kioslaverc", "--group", "Proxy Settings",
+                            "--key", key, url], check=False)
+        subprocess.run([tool, "--file", "kioslaverc", "--group", "Proxy Settings",
+                        "--key", "NoProxy", NO_PROXY], check=False)
+
+
+def current():
+    try:
+        with open(ENV_FILE, encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("http_proxy="):
+                    return line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return ""
+
+
+class Window(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Прокси DoubleColor OS")
+        self.set_default_size(460, 250)
+        self.set_border_width(14)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.add(box)
+
+        title = Gtk.Label()
+        title.set_markup("<b>Прокси для сети</b>")
+        title.set_xalign(0)
+        box.pack_start(title, False, False, 0)
+
+        grid = Gtk.Grid(column_spacing=8, row_spacing=6)
+        box.pack_start(grid, False, False, 0)
+
+        self.host = Gtk.Entry()
+        self.host.set_placeholder_text("192.168.0.1")
+        self.port = Gtk.Entry()
+        self.port.set_placeholder_text("3128")
+        self.port.set_width_chars(6)
+        self.user = Gtk.Entry()
+        self.user.set_placeholder_text("необязательно")
+        self.password = Gtk.Entry()
+        self.password.set_visibility(False)
+        self.password.set_placeholder_text("необязательно")
+
+        for row, (label, widget) in enumerate((("Сервер", self.host), ("Порт", self.port),
+                                               ("Логин", self.user), ("Пароль", self.password))):
+            grid.attach(Gtk.Label(label=label, xalign=0), 0, row, 1, 1)
+            grid.attach(widget, 1, row, 1, 1)
+
+        self.status = Gtk.Label(xalign=0)
+        self.status.set_line_wrap(True)
+        box.pack_start(self.status, False, False, 0)
+
+        buttons = Gtk.Box(spacing=8)
+        box.pack_end(buttons, False, False, 0)
+
+        save = Gtk.Button(label="Применить")
+        save.connect("clicked", self.on_save)
+        buttons.pack_start(save, False, False, 0)
+
+        clear = Gtk.Button(label="Отключить")
+        clear.connect("clicked", self.on_clear)
+        buttons.pack_start(clear, False, False, 0)
+
+        close = Gtk.Button(label="Закрыть")
+        close.connect("clicked", lambda *_: Gtk.main_quit())
+        buttons.pack_end(close, False, False, 0)
+
+        self.load()
+
+    def load(self):
+        url = current()
+        if not url:
+            self.status.set_text("Прокси выключен.")
+            return
+        body = url.split("://", 1)[-1]
+        auth, _, hostport = body.rpartition("@")
+        host, _, port = hostport.partition(":")
+        if auth:
+            self.user.set_text(auth.split(":", 1)[0])
+            if ":" in auth:
+                self.password.set_text(auth.split(":", 1)[1])
+        self.host.set_text(host)
+        self.port.set_text(port)
+        self.status.set_text("Текущий прокси: %s" % url)
+
+    def build_url(self):
+        host = self.host.get_text().strip()
+        port = self.port.get_text().strip()
+        if not host:
+            raise ValueError("укажите сервер прокси")
+        if port and not port.isdigit():
+            raise ValueError("порт должен быть числом")
+        auth = ""
+        user = self.user.get_text().strip()
+        if user:
+            auth = user
+            pwd = self.password.get_text()
+            if pwd:
+                auth += ":" + pwd
+            auth += "@"
+        return "http://%s%s%s" % (auth, host, (":" + port) if port else "")
+
+    def on_save(self, *_):
+        try:
+            url = self.build_url()
+        except ValueError as exc:
+            self.status.set_text("Ошибка: %s" % exc)
+            return
+        os.makedirs(ENV_DIR, exist_ok=True)
+        lines = [
+            "http_proxy=%s\n" % url,
+            "https_proxy=%s\n" % url,
+            "all_proxy=%s\n" % url,
+            "HTTP_PROXY=%s\n" % url,
+            "HTTPS_PROXY=%s\n" % url,
+            "no_proxy=%s\n" % NO_PROXY,
+        ]
+        with open(ENV_FILE, "w", encoding="utf-8") as fh:
+            fh.writelines(lines)
+        os.chmod(ENV_FILE, 0o600)
+        kde_set(1, url)
+        self.status.set_text("Прокси включён: %s\nПерезайдите в сеанс, чтобы его увидели все программы." % url)
+
+    def on_clear(self, *_):
+        try:
+            os.unlink(ENV_FILE)
+        except OSError:
+            pass
+        kde_set(0, "")
+        self.host.set_text("")
+        self.port.set_text("")
+        self.user.set_text("")
+        self.password.set_text("")
+        self.status.set_text("Прокси отключён. Перезайдите в сеанс.")
+
+
+def main():
+    window = Window()
+    window.connect("destroy", Gtk.main_quit)
+    window.show_all()
+    Gtk.main()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,32 @@
+#!/bin/sh
+# DoubleColor OS: меню установленной системы.
+# Пункты: обычный запуск, безопасная графика (S), диагностика (D),
+# перезагрузка (R). Плейсхолдер @ROOTUUID@ подставляет apply.sh.
+exec tail -n +4 $0
+menuentry "DoubleColor OS" --class doublecolor --class os {
+    insmod part_gpt
+    insmod part_msdos
+    insmod ext2
+    search --no-floppy --set=root --file /vmlinuz-linux-zen
+    linux /vmlinuz-linux-zen root=UUID=@ROOTUUID@ rw quiet splash loglevel=3 systemd.show_status=0 udev.log_level=3 vt.global_cursor_default=0 amdgpu.dc=0 systemd.firstboot=0 zswap.enabled=0 nowatchdog
+    initrd /initramfs-linux-zen.img
+}
+menuentry "Безопасная графика (nomodeset)" --hotkey=s --class os {
+    insmod part_gpt
+    insmod part_msdos
+    insmod ext2
+    search --no-floppy --set=root --file /vmlinuz-linux-zen
+    linux /vmlinuz-linux-zen root=UUID=@ROOTUUID@ rw nomodeset nowatchdog
+    initrd /initramfs-linux-zen.img
+}
+menuentry "Диагностика (подробный журнал, root на Alt+F9)" --hotkey=d --class os {
+    insmod part_gpt
+    insmod part_msdos
+    insmod ext2
+    search --no-floppy --set=root --file /vmlinuz-linux-zen
+    linux /vmlinuz-linux-zen root=UUID=@ROOTUUID@ rw loglevel=7 systemd.show_status=1 systemd.debug_shell=1 nowatchdog
+    initrd /initramfs-linux-zen.img
+}
+menuentry "Перезагрузка" --hotkey=r {
+    reboot
+}

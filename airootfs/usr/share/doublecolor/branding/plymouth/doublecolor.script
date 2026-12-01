@@ -1,6 +1,7 @@
-# DoubleColor OS — заставка загрузки и выключения.
-# Набор вызовов намеренно минимальный: только то, что точно поддерживается
-# скриптовым плагином Plymouth. Никаких обработчиков пароля и сообщений.
+# DoubleColor OS — круглая заставка загрузки и выключения.
+# Кольцо разделено на две половины: левая сплошная, правая штрихованная.
+# Раз в 7,5 секунды половины расходятся и снова сходятся — одна анимация
+# отсоединения и присоединения за цикл. Ниже — полоса готовности.
 
 Window.SetBackgroundTopColor(0.043, 0.063, 0.125);
 Window.SetBackgroundBottomColor(0.075, 0.145, 0.255);
@@ -10,50 +11,39 @@ screen_y = Window.GetY();
 screen_w = Window.GetWidth();
 screen_h = Window.GetHeight();
 
-# ---------- логотип ----------
-logo.image = Image("logo.png");
-logo.sprite = Sprite(logo.image);
-logo.sprite.SetPosition(screen_x + (screen_w - logo.image.GetWidth()) / 2,
-                        screen_y + screen_h * 0.27,
-                        10);
+# ---------- кольцо ----------
+ring_px = Math.Int(screen_h * 0.42);
 
-# ---------- индикатор (три точки) ----------
-dot_image = Image.Text("•", 0.62, 0.82, 1.0);
-dot_gap = 46;
-dot_x = screen_x + screen_w / 2 - dot_gap;
-dot_y = screen_y + screen_h * 0.27 + logo.image.GetHeight() + 30;
+left.image = Image("ring_left.png").Scale(ring_px, ring_px);
+right.image = Image("ring_right.png").Scale(ring_px, ring_px);
 
-dot1.sprite = Sprite(dot_image);
-dot1.sprite.SetPosition(dot_x, dot_y, 20);
-dot2.sprite = Sprite(dot_image);
-dot2.sprite.SetPosition(dot_x + dot_gap, dot_y, 20);
-dot3.sprite = Sprite(dot_image);
-dot3.sprite.SetPosition(dot_x + dot_gap * 2, dot_y, 20);
+ring_x = screen_x + (screen_w - ring_px) / 2;
+ring_y = screen_y + screen_h * 0.10;
 
-phase = 0;
+left.sprite = Sprite(left.image);
+left.sprite.SetPosition(ring_x, ring_y, 30);
 
-fun refresh_callback ()
-  {
-    phase = phase + 0.08;
-    if (phase > 6.283) phase = 0;
-    dot1.sprite.SetOpacity(0.25 + 0.75 * (Math.Cos(phase) + 1) / 2);
-    dot2.sprite.SetOpacity(0.25 + 0.75 * (Math.Cos(phase + 2.09) + 1) / 2);
-    dot3.sprite.SetOpacity(0.25 + 0.75 * (Math.Cos(phase + 4.19) + 1) / 2);
-  }
+right.sprite = Sprite(right.image);
+right.sprite.SetPosition(ring_x, ring_y, 30);
 
-Plymouth.SetRefreshFunction(refresh_callback);
+# ---------- подпись ----------
+title.image = Image.Text("DoubleColor OS", 0.90, 0.95, 1.0);
+title.sprite = Sprite(title.image);
+title.sprite.SetPosition(screen_x + (screen_w - title.image.GetWidth()) / 2,
+                         ring_y + ring_px - 26,
+                         20);
 
 # ---------- полоса готовности ----------
 bar_bg.image = Image("bar_bg.png");
 bar_bg.sprite = Sprite(bar_bg.image);
 bar_bg.sprite.SetPosition(screen_x + (screen_w - bar_bg.image.GetWidth()) / 2,
-                          screen_y + screen_h * 0.72,
+                          screen_y + screen_h * 0.78,
                           15);
 
 bar.original = Image("bar.png");
 bar.sprite = Sprite(bar.original);
 bar.sprite.SetPosition(screen_x + (screen_w - bar.original.GetWidth()) / 2,
-                       screen_y + screen_h * 0.72,
+                       screen_y + screen_h * 0.78,
                        16);
 
 fun progress_callback (duration, value)
@@ -68,25 +58,24 @@ fun progress_callback (duration, value)
 
 Plymouth.SetBootProgressFunction(progress_callback);
 
-# ---------- окно состояния справа ----------
-panel.image = Image("panel.png");
-panel.x = screen_x + screen_w - panel.image.GetWidth() - 36;
-panel.y = screen_y + screen_h - panel.image.GetHeight() - 36;
-panel.sprite = Sprite(panel.image);
-panel.sprite.SetPosition(panel.x, panel.y, 40);
-panel.sprite.SetOpacity(0.9);
+# ---------- анимация: расхождение и схождение половин ----------
+# Plymouth вызывает refresh_callback каждый кадр. Считаем кадры при 60 fps:
+# 7,5 с = 450 кадров. Расхождение плавное (косинус 0 → 1 → 0).
+frame = 0;
+FPS = 60;
+PERIOD = 7.5;
+PI2 = 6.2831853;
+SHIFT = 26;
 
-status.sprite = Sprite();
-status.sprite.SetOpacity(0);
-
-fun set_status (text)
+fun refresh_callback ()
   {
-    status.image = Image.Text(text, 0.82, 0.90, 1.0);
-    status.sprite.SetImage(status.image);
-    status.sprite.SetOpacity(1);
-    status.sprite.SetPosition(panel.x + 18,
-                              panel.y + (panel.image.GetHeight() - status.image.GetHeight()) / 2,
-                              41);
+    frame = frame + 1;
+    phase = frame / (FPS * PERIOD);
+    phase = phase - Math.Int(phase);
+    amount = (1 - Math.Cos(phase * PI2)) / 2;
+    shift = SHIFT * amount;
+    left.sprite.SetPosition(ring_x - shift, ring_y, 30);
+    right.sprite.SetPosition(ring_x + shift, ring_y, 30);
   }
 
-Plymouth.SetUpdateStatusFunction(set_status);
+Plymouth.SetRefreshFunction(refresh_callback);
