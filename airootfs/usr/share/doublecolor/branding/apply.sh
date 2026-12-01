@@ -56,11 +56,16 @@ say "автозапуск звука (PipeWire, WirePlumber)"
 
 # --- настройки: прокси и масштаб интерфейса ------------------------------
 for tool in doublecolor-proxy doublecolor-scale; do
-    [ -f "/usr/local/bin/$tool" ] && \
-        install -Dm755 "/usr/local/bin/$tool" "$TARGET/usr/local/bin/$tool"
-    [ -f "/usr/share/applications/$tool.desktop" ] && \
-        install -Dm644 "/usr/share/applications/$tool.desktop" \
-            "$TARGET/usr/share/applications/$tool.desktop"
+    src="/usr/local/bin/$tool"
+    dst="$TARGET/usr/local/bin/$tool"
+    if [ -f "$src" ] && [ "$src" != "$dst" ]; then
+        install -Dm755 "$src" "$dst"
+    fi
+    src="/usr/share/applications/$tool.desktop"
+    dst="$TARGET/usr/share/applications/$tool.desktop"
+    if [ -f "$src" ] && [ "$src" != "$dst" ]; then
+        install -Dm644 "$src" "$dst"
+    fi
     say "/usr/local/bin/$tool"
 done
 
