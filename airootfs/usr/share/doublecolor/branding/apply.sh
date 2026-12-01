@@ -58,12 +58,12 @@ say "автозапуск звука (PipeWire, WirePlumber)"
 for tool in doublecolor-proxy doublecolor-scale; do
     src="/usr/local/bin/$tool"
     dst="$TARGET/usr/local/bin/$tool"
-    if [ -f "$src" ] && [ "$src" != "$dst" ]; then
+    if [ -f "$src" ] && ! [ "$src" -ef "$dst" ]; then
         install -Dm755 "$src" "$dst"
     fi
     src="/usr/share/applications/$tool.desktop"
     dst="$TARGET/usr/share/applications/$tool.desktop"
-    if [ -f "$src" ] && [ "$src" != "$dst" ]; then
+    if [ -f "$src" ] && ! [ "$src" -ef "$dst" ]; then
         install -Dm644 "$src" "$dst"
     fi
     say "/usr/local/bin/$tool"
