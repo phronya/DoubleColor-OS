@@ -75,8 +75,10 @@ install -Dm644 "$BRAND/menus/plasma-applications.menu" \
 say "/etc/xdg/menus/plasma-applications.menu"
 
 # --- быстрый вход: без индексации файлов ---------------------------------
-if [ -f /etc/xdg/baloofilerc ]; then
-    install -Dm644 /etc/xdg/baloofilerc "$TARGET/etc/xdg/baloofilerc"
+baloo_src=/etc/xdg/baloofilerc
+baloo_dst="$TARGET/etc/xdg/baloofilerc"
+if [ -f "$baloo_src" ] && ! [ "$baloo_src" -ef "$baloo_dst" ]; then
+    install -Dm644 "$baloo_src" "$baloo_dst"
     say "/etc/xdg/baloofilerc (индексация файлов выключена)"
 fi
 
