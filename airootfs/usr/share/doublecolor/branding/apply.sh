@@ -59,6 +59,12 @@ install -Dm644 "$BRAND/menus/plasma-applications.menu" \
     "$TARGET/etc/xdg/menus/plasma-applications.menu"
 say "/etc/xdg/menus/plasma-applications.menu"
 
+# --- быстрый вход: без индексации файлов ---------------------------------
+if [ -f /etc/xdg/baloofilerc ]; then
+    install -Dm644 /etc/xdg/baloofilerc "$TARGET/etc/xdg/baloofilerc"
+    say "/etc/xdg/baloofilerc (индексация файлов выключена)"
+fi
+
 # --- тема меню загрузки GRUB ---------------------------------------------
 if [ -f "$TARGET/etc/default/grub" ] || [ -d "$TARGET/boot/grub" ]; then
     install -d "$TARGET/boot/grub/themes/doublecolor"

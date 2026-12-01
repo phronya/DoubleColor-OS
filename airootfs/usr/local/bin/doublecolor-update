@@ -225,8 +225,22 @@ class Window(Gtk.Window):
             if current and current == commit["sha"]:
                 self.write("Оболочка уже соответствует репозиторию.")
             else:
-                self.write("Доступно обновление оболочки.")
-                GLib.idle_add(self.apply_button.set_sensitive, True)
+                local_version = version_tuple(self.version)
+                remote_parsed = version_tuple(remote or "")
+                if not current and local_version and remote_parsed \
+                        and local_version >= remote_parsed:
+                    self.write(
+                        "Оболочка уже соответствует версии %s." % (remote or self.version)
+                    )
+                    try:
+                        os.makedirs(STATE_DIR, exist_ok=True)
+                        with open(STATE_FILE, "w", encoding="utf-8") as fh:
+                            fh.write(commit["sha"])
+                    except OSError:
+                        pass
+                else:
+                    self.write("Доступно обновление оболочки.")
+                    GLib.idle_add(self.apply_button.set_sensitive, True)
         except Exception as exc:
             self.write("Ошибка проверки: %s" % exc)
         finally:

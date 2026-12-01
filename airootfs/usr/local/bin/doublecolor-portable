@@ -269,13 +269,16 @@ arch-chroot "$TARGET" ln -sf "/usr/share/zoneinfo/Asia/Yekaterinburg" /etc/local
 arch-chroot "$TARGET" locale-gen
 arch-chroot "$TARGET" mkinitcpio -P
 arch-chroot "$TARGET" /bin/bash -c '
-for unit in NetworkManager.service bluetooth.service cups.socket \
-            avahi-daemon.service pcscd.socket systemd-timesyncd.service \
-            power-profiles-daemon.service sddm.service \
-            fstrim.timer paccache.timer; do
+for unit in NetworkManager.service systemd-timesyncd.service \
+            sddm.service fstrim.timer paccache.timer; do
     systemctl enable "$unit" 2>/dev/null || echo "   пропущено: $unit"
 done
+systemctl enable bluetooth.service 2>/dev/null || true
 systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
+for unit in cups.service cups.socket cups.path avahi-daemon.service \
+            avahi-daemon.socket pcscd.socket ModemManager.service; do
+    systemctl disable "$unit" 2>/dev/null || true
+done
 systemctl set-default graphical.target
 systemctl daemon-reload
 '
