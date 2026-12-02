@@ -24,7 +24,7 @@ if [ -f "$TARGET/etc/os-release" ] && [ ! -L "$TARGET/etc/os-release" ]; then
 fi
 install -Dm644 "$BRAND/lsb-release" "$TARGET/etc/lsb-release"
 install -Dm644 "$BRAND/issue" "$TARGET/etc/issue"
-say "/usr/lib/os-release (DC 0.1.12.1 beta)"
+say "/usr/lib/os-release (DC OS 1.26.12.0 beta)"
 
 # --- быстрое выключение ---------------------------------------------------
 install -Dm644 "$BRAND/systemd/10-doublecolor.conf" \
@@ -80,6 +80,14 @@ baloo_dst="$TARGET/etc/xdg/baloofilerc"
 if [ -f "$baloo_src" ] && ! [ "$baloo_src" -ef "$baloo_dst" ]; then
     install -Dm644 "$baloo_src" "$baloo_dst"
     say "/etc/xdg/baloofilerc (индексация файлов выключена)"
+fi
+
+# --- настройки ядра: меньше прерываний и рывков на USB-носителе ----------
+sysctl_src=/etc/sysctl.d/99-work.conf
+sysctl_dst="$TARGET/etc/sysctl.d/99-work.conf"
+if [ -f "$sysctl_src" ] && ! [ "$sysctl_src" -ef "$sysctl_dst" ]; then
+    install -Dm644 "$sysctl_src" "$sysctl_dst"
+    say "/etc/sysctl.d/99-work.conf"
 fi
 
 # --- тема меню загрузки GRUB ---------------------------------------------
