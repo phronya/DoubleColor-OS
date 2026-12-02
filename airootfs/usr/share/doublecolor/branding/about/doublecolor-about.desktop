@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=О системе
-Comment=Версия DoubleColor OS и сведения о компьютере
-Comment[ru]=Версия DoubleColor OS и сведения о компьютере
+Comment=Версия DC OS и сведения о компьютере
+Comment[ru]=Версия DC OS и сведения о компьютере
 Exec=doublecolor-about
 Icon=doublecolor
 Terminal=false

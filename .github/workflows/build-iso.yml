@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: DoubleColor OS ISO
+    name: DC OS ISO
     runs-on: ubuntu-latest
     timeout-minutes: 120
     container:
@@ -63,7 +63,7 @@ jobs:
       - name: Инструкция в summary
         run: |
           {
-            echo "## DoubleColor OS ${{ steps.ver.outputs.version }}: сборка завершена"
+            echo "## DC OS ${{ steps.ver.outputs.version }}: сборка завершена"
             echo
             echo "Скачайте артефакты со страницы запуска (внизу, раздел Artifacts)."
             echo

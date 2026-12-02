@@ -1,4 +1,4 @@
-# Параметры GRUB для DoubleColor OS.
+# Параметры GRUB для DC OS.
 # Применяется установщиком; после изменений: grub-mkconfig -o /boot/grub/grub.cfg
 #
 # Меню показывается 2 секунды и само уходит в загрузку. Параметры ядра
@@ -16,7 +16,7 @@
 GRUB_DEFAULT=0
 GRUB_TIMEOUT=2
 GRUB_TIMEOUT_STYLE=menu
-GRUB_DISTRIBUTOR="DoubleColor OS"
+GRUB_DISTRIBUTOR="DC OS"
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 systemd.show_status=0 udev.log_level=3 vt.global_cursor_default=0 amdgpu.dc=0 systemd.firstboot=0 zswap.enabled=0 nowatchdog"
 GRUB_CMDLINE_LINUX=""
 GRUB_THEME="/boot/grub/themes/doublecolor/theme.txt"

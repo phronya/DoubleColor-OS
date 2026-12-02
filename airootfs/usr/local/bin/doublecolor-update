@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Одноразовое приложение обновления оболочки DoubleColor OS из GitHub.
+"""Одноразовое приложение обновления оболочки DC OS из GitHub.
 
 Обновляет только слой оформления и скриптов DoubleColor (брендинг, меню,
 темы GRUB и Plymouth, «О системе», автозапуск звука, os-release). Пакеты
@@ -138,7 +138,7 @@ echo "Готово: оболочка обновлена, копия прежни
 
 class Window(Gtk.Window):
     def __init__(self):
-        super().__init__(title="Обновление DoubleColor OS")
+        super().__init__(title="Обновление DC OS")
         self.set_default_size(620, 460)
         self.set_border_width(14)
 
@@ -150,7 +150,7 @@ class Window(Gtk.Window):
         self.add(box)
 
         title = Gtk.Label()
-        title.set_markup("<b>Обновление оболочки DoubleColor OS</b>")
+        title.set_markup("<b>Обновление оболочки DC OS</b>")
         title.set_xalign(0)
         box.pack_start(title, False, False, 0)
 

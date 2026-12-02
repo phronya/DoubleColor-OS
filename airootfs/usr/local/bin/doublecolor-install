@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# doublecolor-install - установка DoubleColor OS на диск
+# doublecolor-install - установка DC OS на диск
 # Запускается с Live-образа: sudo doublecolor-install
 set -euo pipefail
 
@@ -93,7 +93,7 @@ install -d -m 750 "$TARGET/etc/sudoers.d"
 printf '%%wheel ALL=(ALL:ALL) ALL\n' > "$TARGET/etc/sudoers.d/10-wheel"
 chmod 440 "$TARGET/etc/sudoers.d/10-wheel"
 
-echo "   оформление DoubleColor OS"
+echo "   оформление DC OS"
 /usr/share/doublecolor/branding/apply.sh "$TARGET" || \
     die "не удалось применить оформление (нет /usr/share/doublecolor/branding?)"
 
@@ -103,10 +103,10 @@ for home in "$TARGET"/home/*; do
     [ -d "$home" ] || continue
     cp -a -n /etc/skel/. "$home/" 2>/dev/null || true
     if [ -f "$home/.bash_profile" ]; then
-        grep -qF 'DoubleColor OS' "$home/.bash_profile" || \
-            printf '\n# DoubleColor OS: подключение ~/.profile\n%s\n' "$HOOK" >> "$home/.bash_profile"
+        grep -qF 'DC OS' "$home/.bash_profile" || \
+            printf '\n# DC OS: подключение ~/.profile\n%s\n' "$HOOK" >> "$home/.bash_profile"
     else
-        printf '# DoubleColor OS\n%s\n' "$HOOK" > "$home/.bash_profile"
+        printf '# DC OS\n%s\n' "$HOOK" > "$home/.bash_profile"
     fi
     owner="$(stat -c '%u:%g' "$home")"
     chown -R "$owner" "$home"
@@ -169,7 +169,7 @@ fi
 say "Готово"
 cat <<EOF
 
-DoubleColor OS установлена в $TARGET.
+DC OS установлена в $TARGET.
 
 Первый запуск:
   * SDDM, сессия Plasma (X11) — включаются автоматически;

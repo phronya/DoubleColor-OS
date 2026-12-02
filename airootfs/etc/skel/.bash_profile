@@ -1,4 +1,4 @@
-# ~/.bash_profile — DoubleColor OS
+# ~/.bash_profile — DC OS
 # Bash читает этот файл вместо ~/.profile, поэтому подключаем оба.
 
 [ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"

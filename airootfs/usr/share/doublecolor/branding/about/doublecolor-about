@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""«О системе» — краткие сведения о DoubleColor OS."""
+"""«О системе» — краткие сведения о DC OS."""
 
 import os
 import platform
@@ -72,8 +72,8 @@ def plasma_version():
 def main():
     release = os_release()
     rows = [
-        ("Система", release.get("PRETTY_NAME", "DoubleColor OS")),
-        ("Версия", release.get("VERSION", "DC 1.26.112.0 beta")),
+        ("Система", release.get("PRETTY_NAME", "DC OS")),
+        ("Версия", release.get("VERSION", "DC OS 1.26.12.0 beta")),
         ("Ядро", platform.release()),
         ("Рабочий стол", f"KDE Plasma {plasma_version()}"),
         ("Процессор", cpu_name()),
@@ -103,13 +103,13 @@ def main():
     header.pack_start(titles, True, True, 0)
 
     name = Gtk.Label()
-    name.set_markup("<span size='x-large' weight='bold'>DoubleColor OS</span>")
+    name.set_markup("<span size='x-large' weight='bold'>DC OS</span>")
     name.set_xalign(0)
     titles.pack_start(name, False, False, 0)
 
     version = Gtk.Label()
     version.set_markup(
-        f"<span size='large' foreground='#2f8fd8'>{release.get('VERSION', 'DC 1.26.112.0 beta')}</span>"
+        f"<span size='large' foreground='#2f8fd8'>{release.get('VERSION', 'DC OS 1.26.12.0 beta')}</span>"
     )
     version.set_xalign(0)
     titles.pack_start(version, False, False, 0)

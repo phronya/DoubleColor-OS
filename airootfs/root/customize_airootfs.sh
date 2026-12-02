@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DoubleColor OS: настройка готового образа.
+# DC OS: настройка готового образа.
 # mkarchiso запускает этот файл в chroot после установки пакетов и удаляет его.
 set -euo pipefail
 

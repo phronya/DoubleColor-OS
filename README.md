@@ -1,6 +1,6 @@
-# DoubleColor OS
+# DC OS
 
-**Версия: DC 1.26.112.0 beta edition**
+**Версия: DC OS 1.26.12.0 beta edition**
 
 Рабочий дистрибутив на базе Arch Linux: KDE Plasma (Wayland) + SDDM, ядро `linux-zen`,
 ZRAM вместо swap на диске, Wine для 32- и 64-битных Windows-приложений, скрипт монитора нагрузки.
@@ -101,7 +101,7 @@ chmod +x prepare.sh build.sh test-qemu.sh docker-build.sh
 `archlinux`, локально ничего ставить не нужно.
 
 ```bash
-git init && git add -A && git commit -m "DoubleColor OS"
+git init && git add -A && git commit -m "DC OS"
 git branch -M main
 git remote add origin https://github.com/<ваш-логин>/doublecolor-os.git
 git push -u origin main
@@ -226,7 +226,7 @@ sudo grub-mkconfig -o /boot/grub/grub.cfg
 Создайте `/boot/loader/entries/doublecolor.conf`:
 
 ```ini
-title   DoubleColor OS
+title   DC OS
 linux   /vmlinuz-linux-zen
 initrd  /intel-ucode.img
 initrd  /amd-ucode.img

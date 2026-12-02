@@ -1,7 +1,7 @@
-# DoubleColor OS — круглая заставка загрузки и выключения.
+# DC OS — круглая заставка загрузки и выключения.
 # Кольцо разделено на две половины: левая сплошная, правая штрихованная.
-# Раз в 7,5 секунды половины расходятся и снова сходятся — одна анимация
-# отсоединения и присоединения за цикл. Ниже — полоса готовности.
+# Каждые 5,5 секунды половины расходятся, остаются разъединёнными 1 секунду
+# и плавно возвращаются на исходные позиции. Ниже — полоса готовности.
 
 Window.SetBackgroundTopColor(0.043, 0.063, 0.125);
 Window.SetBackgroundBottomColor(0.075, 0.145, 0.255);
@@ -27,7 +27,7 @@ right.sprite = Sprite(right.image);
 right.sprite.SetPosition(ring_x, ring_y, 30);
 
 # ---------- подпись ----------
-title.image = Image.Text("DoubleColor OS", 0.90, 0.95, 1.0);
+title.image = Image.Text("DC OS", 0.90, 0.95, 1.0);
 title.sprite = Sprite(title.image);
 title.sprite.SetPosition(screen_x + (screen_w - title.image.GetWidth()) / 2,
                          ring_y + ring_px - 26,
@@ -58,21 +58,53 @@ fun progress_callback (duration, value)
 
 Plymouth.SetBootProgressFunction(progress_callback);
 
-# ---------- анимация: расхождение и схождение половин ----------
-# Plymouth вызывает refresh_callback каждый кадр. Считаем кадры при 60 fps:
-# 7,5 с = 450 кадров. Расхождение плавное (косинус 0 → 1 → 0).
+# ---------- анимация: расхождение, пауза и схождение ----------
+# Цикл 5,5 с. Разъединение и соединение занимают по 0,25 с,
+# в разъединённом положении половины остаются 1 секунду.
+# Оставшееся время кольцо неподвижно.
+
 frame = 0;
 FPS = 60;
-PERIOD = 7.5;
-PI2 = 6.2831853;
+PERIOD = 5.5;
+DETACH_DURATION = 0.25;
+DETACHED_HOLD = 1.0;
+ATTACH_DURATION = 0.25;
 SHIFT = 26;
 
 fun refresh_callback ()
   {
     frame = frame + 1;
-    phase = frame / (FPS * PERIOD);
+
+    elapsed = frame / FPS;
+    phase = elapsed / PERIOD;
     phase = phase - Math.Int(phase);
-    amount = (1 - Math.Cos(phase * PI2)) / 2;
+    elapsed = phase * PERIOD;
+
+    if (elapsed < DETACH_DURATION)
+      {
+        progress = elapsed / DETACH_DURATION;
+        amount = progress * progress * (3 - 2 * progress);
+      }
+    else
+      {
+        if (elapsed < DETACH_DURATION + DETACHED_HOLD)
+          {
+            amount = 1;
+          }
+        else
+          {
+            if (elapsed < DETACH_DURATION + DETACHED_HOLD + ATTACH_DURATION)
+              {
+                progress = (elapsed - DETACH_DURATION - DETACHED_HOLD) / ATTACH_DURATION;
+                amount = 1 - progress * progress * (3 - 2 * progress);
+              }
+            else
+              {
+                amount = 0;
+              }
+          }
+      }
+
     shift = SHIFT * amount;
     left.sprite.SetPosition(ring_x - shift, ring_y, 30);
     right.sprite.SetPosition(ring_x + shift, ring_y, 30);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Настройка системного прокси в DoubleColor OS.
+"""Настройка системного прокси в DC OS.
 
 Пишет переменные окружения в ~/.config/environment.d и, если есть Plasma,
 настройки прокси для KIO. Приложению достаточно перезапуститься — новые
@@ -54,7 +54,7 @@ def current():
 
 class Window(Gtk.Window):
     def __init__(self):
-        super().__init__(title="Прокси DoubleColor OS")
+        super().__init__(title="Прокси DC OS")
         self.set_default_size(460, 250)
         self.set_border_width(14)
 

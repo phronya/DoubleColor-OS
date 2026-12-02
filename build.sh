@@ -30,7 +30,7 @@ version="unknown"
 if [ -f "$here/VERSION" ]; then
     version="$(tr -d '[:space:]' < "$here/VERSION")"
 fi
-echo "==> DoubleColor OS версия $version"
+echo "==> DC OS версия $version"
 
 avail_kb="$(df -Pk "$here/build" | awk 'NR==2 {print $4}')"
 need_kb=$((10 * 1024 * 1024))

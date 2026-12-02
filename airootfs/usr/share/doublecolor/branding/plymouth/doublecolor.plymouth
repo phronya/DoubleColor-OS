@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=DoubleColor
-Description=Заставка DoubleColor OS
+Description=Заставка DC OS
 ModuleName=script
 
 [script]

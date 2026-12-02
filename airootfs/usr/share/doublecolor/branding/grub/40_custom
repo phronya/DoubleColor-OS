@@ -1,9 +1,9 @@
 #!/bin/sh
-# DoubleColor OS: меню установленной системы.
+# DC OS: меню установленной системы.
 # Пункты: обычный запуск, безопасная графика (S), диагностика (D),
 # перезагрузка (R). Плейсхолдер @ROOTUUID@ подставляет apply.sh.
 exec tail -n +4 $0
-menuentry "DoubleColor OS" --class doublecolor --class os {
+menuentry "DC OS" --class doublecolor --class os {
     insmod part_gpt
     insmod part_msdos
     insmod ext2

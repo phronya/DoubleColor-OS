@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# apply.sh — переносит оформление и настройки DoubleColor OS в уже
+# apply.sh — переносит оформление и настройки DC OS в уже
 # установленную систему.
 #
 #   apply.sh /mnt
