@@ -16,7 +16,7 @@ menuentry "Безопасная графика (nomodeset)" --hotkey=s --class o
     insmod part_msdos
     insmod ext2
     search --no-floppy --set=root --file /vmlinuz-linux-zen
-    linux /vmlinuz-linux-zen root=UUID=@ROOTUUID@ rw nomodeset nowatchdog
+    linux /vmlinuz-linux-zen root=UUID=@ROOTUUID@ rw nomodeset systemd.firstboot=0 nowatchdog
     initrd /initramfs-linux-zen.img
 }
 menuentry "Диагностика (подробный журнал, root на Alt+F9)" --hotkey=d --class os {
@@ -24,7 +24,7 @@ menuentry "Диагностика (подробный журнал, root на Al
     insmod part_msdos
     insmod ext2
     search --no-floppy --set=root --file /vmlinuz-linux-zen
-    linux /vmlinuz-linux-zen root=UUID=@ROOTUUID@ rw loglevel=7 systemd.show_status=1 systemd.debug_shell=1 nowatchdog
+    linux /vmlinuz-linux-zen root=UUID=@ROOTUUID@ rw systemd.firstboot=0 loglevel=7 systemd.show_status=1 systemd.debug_shell=1 nowatchdog
     initrd /initramfs-linux-zen.img
 }
 menuentry "Перезагрузка" --hotkey=r {
