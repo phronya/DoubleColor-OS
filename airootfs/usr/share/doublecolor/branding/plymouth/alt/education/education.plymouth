@@ -1,0 +1,47 @@
+[Plymouth Theme]
+Name=ALT Education
+Description=Two-step theme for alt ALT Education
+ModuleName=two-step
+
+[two-step]
+Font=Cantarell 10
+TitleFont=Cantarell Light 14
+ImageDir=/usr/share/plymouth/themes/bgrt-alt
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.382
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.99
+HorizontalAlignment=.5
+VerticalAlignment=.8
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.05
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x000000
+BackgroundEndColor=0x000000
+ProgressBarBackgroundColor=0x606060
+ProgressBarForegroundColor=0xffffff
+DialogClearsFirmwareBackground=true
+MessageBelowAnimation=true
+
+[boot-up]
+UseEndAnimation=false
+UseFirmwareBackground=true
+
+[shutdown]
+UseEndAnimation=false
+UseFirmwareBackground=true
+
+[reboot]
+UseEndAnimation=false
+UseFirmwareBackground=true
+
+# All user-visible text in this mode is emitted by the office-server
+# orchestrator (server-apps-deploy) via gettext, so it follows the system
+# locale. Do NOT add Title/SubTitle here: two-step renders them as static,
+# untranslatable strings and they would break non-Russian locales.
+[updates]
+UseFirmwareBackground=true
+UseProgressBar=true
+ProgressBarShowPercentComplete=false
+SuppressMessages=false

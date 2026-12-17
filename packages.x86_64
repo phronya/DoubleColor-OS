@@ -82,6 +82,7 @@ polkit-kde-agent
 xdg-desktop-portal-kde
 kde-gtk-config
 breeze-gtk
+papirus-icon-theme
 kio-extras
 sddm
 konsole

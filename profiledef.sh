@@ -4,8 +4,8 @@
 iso_name="doublecoloros"
 iso_label="DOUBLECOLOR"
 iso_publisher="DC OS <https://github.com/phronya/DoubleColor-OS>"
-iso_application="DC OS 1.26.12.0 beta - рабочая система на базе Arch Linux"
-iso_version="1.26.12.0-beta"
+iso_application="DC OS 1.26.13.0 beta - рабочая система на базе Arch Linux"
+iso_version="1.26.13.0-beta"
 install_dir="arch"
 buildmodes=('iso')
 bootmodes=('bios.syslinux' 'uefi.grub')

@@ -1,0 +1,10 @@
+# Default wallpaper for desktop containments that Plasma auto-creates for
+# newly attached monitors. plasmashell leaves such containments with an empty
+# Image, so org.kde.image resolves the default via
+# DefaultWallpaper::defaultWallpaperPackage(), which reads this key from the
+# active global theme (LookAndFeelPackage). Value is a wallpaper *package name*
+# resolved under .../wallpapers/, not a file path.
+# Without this, extra monitors show the stock Breeze "Next" wallpaper instead
+# of the branding one (bug #188224 / bugzilla.altlinux.org 56605).
+[Wallpaper]
+Image=alt-education

@@ -24,7 +24,7 @@ if [ -f "$TARGET/etc/os-release" ] && [ ! -L "$TARGET/etc/os-release" ]; then
 fi
 install -Dm644 "$BRAND/lsb-release" "$TARGET/etc/lsb-release"
 install -Dm644 "$BRAND/issue" "$TARGET/etc/issue"
-say "/usr/lib/os-release (DC OS 1.26.12.0 beta)"
+say "/usr/lib/os-release (DC OS 1.26.13.0 beta)"
 
 # --- быстрое выключение ---------------------------------------------------
 install -Dm644 "$BRAND/systemd/10-doublecolor.conf" \
@@ -41,6 +41,13 @@ for file in doublecolor.plymouth doublecolor.script logo.png ring_left.png ring_
         "$TARGET/usr/share/plymouth/themes/doublecolor/$file"
 done
 say "/usr/share/plymouth/themes/doublecolor"
+
+# --- заставка ALT Education ----------------------------------------------
+install -d "$TARGET/usr/share/plymouth/themes/education" \
+           "$TARGET/usr/share/plymouth/themes/bgrt-alt"
+cp -a "$BRAND/plymouth/alt/education/." "$TARGET/usr/share/plymouth/themes/education/"
+cp -a "$BRAND/plymouth/alt/bgrt-alt/." "$TARGET/usr/share/plymouth/themes/bgrt-alt/"
+say "/usr/share/plymouth/themes/education (заставка ALT Education)"
 
 # --- окно «О системе» -----------------------------------------------------
 install -Dm755 "$BRAND/about/doublecolor-about" "$TARGET/usr/local/bin/doublecolor-about"
@@ -68,6 +75,13 @@ for tool in doublecolor-proxy doublecolor-scale; do
     fi
     say "/usr/local/bin/$tool"
 done
+
+# --- иконки ALT Education: Papirus-Edu -----------------------------------
+if [ -f "$BRAND/alt/papirus-edu.tar.gz" ]; then
+    install -d "$TARGET/usr/share/icons"
+    tar -xzf "$BRAND/alt/papirus-edu.tar.gz" -C "$TARGET/usr/share/icons"
+    say "/usr/share/icons/Papirus-Edu"
+fi
 
 # --- единый список приложений --------------------------------------------
 install -Dm644 "$BRAND/menus/plasma-applications.menu" \

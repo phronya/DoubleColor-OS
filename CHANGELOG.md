@@ -1,5 +1,23 @@
 # История версий DC OS
 
+## DC 1.26.13.0 — 17.12.2026
+
+Оформление в стиле ALT Education (файлы DC OS сохранены).
+
+- обои ALT Education: пакет `/usr/share/wallpapers/alt-education` и фон
+  `/usr/share/design/education/backgrounds/default.png`, плюс аватары и
+  логотипы из `/usr/share/design/education`;
+- тема Plasma `org.altlinux.education.desktop`, цвета BreezeClassic, шрифт
+  Liberation Sans 10 — как в ALT Education;
+- иконки Papirus-Edu: база — пакет `papirus-icon-theme` из Arch, раскладка
+  Papirus-Edu кладётся из `branding/alt/papirus-edu.tar.gz` при сборке;
+- раскладка панели и виджеты как в ALT Education (Kickoff с иконкой
+  alt-education, Places, список окон, цифровые часы, толщина панели 42) в
+  `.config/plasma-org.kde.plasma.desktop-appletsrc`;
+- заставка Plymouth `education` (тема ALT Education с `bgrt-alt`) вместо
+  `doublecolor`; файлы прежней заставки DC OS остаются в образе;
+- версия DC OS 1.26.13.0 beta.
+
 ## DC 1.26.12.0 — 02.12.2026
 
 Новая заставка, меню с диагностикой, прокси и масштаб интерфейса.

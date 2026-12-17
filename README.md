@@ -1,6 +1,6 @@
 # DC OS
 
-**Версия: DC OS 1.26.12.0 beta edition**
+**Версия: DC OS 1.26.13.0 beta edition**
 
 Рабочий дистрибутив на базе Arch Linux: KDE Plasma (Wayland) + SDDM, ядро `linux-zen`,
 ZRAM вместо swap на диске, Wine для 32- и 64-битных Windows-приложений, скрипт монитора нагрузки.

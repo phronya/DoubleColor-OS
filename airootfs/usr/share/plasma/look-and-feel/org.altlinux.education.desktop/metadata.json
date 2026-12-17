@@ -1,0 +1,9 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Id": "org.altlinux.education.desktop",
+        "Name": "ALT Education",
+        "Name[ru]": "Альт Образование",
+        "License": "Distributable"
+    }
+}

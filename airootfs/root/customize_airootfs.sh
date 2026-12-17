@@ -24,10 +24,15 @@ echo "==> Plymouth отключён на Live (заставка остаётся
 # сбое скриптовой темы оставляет консоль в графическом режиме — со стороны
 # это выглядит как чёрный экран. На живом носителе он не нужен.
 install -d /usr/share/plymouth/themes/doublecolor
-for file in doublecolor.plymouth doublecolor.script logo.png panel.png bar.png bar_bg.png; do
+for file in doublecolor.plymouth doublecolor.script logo.png panel.png bar.png bar_bg.png ring_left.png ring_right.png; do
     install -m644 "$BRAND/plymouth/$file" /usr/share/plymouth/themes/doublecolor/"$file"
 done
 install -Dm644 "$BRAND/plymouth/plymouthd.conf" /etc/plymouth/plymouthd.conf
+
+# заставка ALT Education (две темы: education и bgrt-alt)
+install -d /usr/share/plymouth/themes/education /usr/share/plymouth/themes/bgrt-alt
+cp -a "$BRAND/plymouth/alt/education/." /usr/share/plymouth/themes/education/
+cp -a "$BRAND/plymouth/alt/bgrt-alt/." /usr/share/plymouth/themes/bgrt-alt/
 for unit in plymouth-start.service plymouth-quit.service plymouth-quit-wait.service \
             plymouth-read-write.service plymouth-poweroff.service \
             plymouth-reboot.service plymouth-halt.service; do
@@ -66,6 +71,12 @@ RemainAfterExit=yes
 WantedBy=shutdown.target
 SPLASH
 systemctl enable doublecolor-shutdown-splash.service 2>/dev/null || true
+
+echo "==> иконки ALT Education: Papirus-Edu"
+if [ -f "$BRAND/alt/papirus-edu.tar.gz" ]; then
+    install -d /usr/share/icons
+    tar -xzf "$BRAND/alt/papirus-edu.tar.gz" -C /usr/share/icons
+fi
 
 echo "==> окно «О системе»"
 install -Dm755 "$BRAND/about/doublecolor-about" /usr/local/bin/doublecolor-about

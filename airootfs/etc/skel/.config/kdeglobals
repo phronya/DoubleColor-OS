@@ -1,5 +1,17 @@
 [General]
 BrowserApplication=chromium.desktop
+ColorScheme=BreezeClassic
+widgetStyle=Breeze
+XftHintStyle=hintfull
+font=Liberation Sans,10,-1,5,50,0,0,0,0,0
+menuFont=Liberation Sans,10,-1,5,50,0,0,0,0,0
+smallestReadableFont=Liberation Sans,10,-1,5,50,0,0,0,0,0
+toolBarFont=Liberation Sans,10,-1,5,50,0,0,0,0,0
+
+[Icons]
+Theme=Papirus-Edu
 
 [KDE]
 SingleClick=false
+LookAndFeelPackage=org.altlinux.education.desktop
+widgetStyle=Breeze

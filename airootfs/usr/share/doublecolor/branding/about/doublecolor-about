@@ -73,7 +73,7 @@ def main():
     release = os_release()
     rows = [
         ("Система", release.get("PRETTY_NAME", "DC OS")),
-        ("Версия", release.get("VERSION", "DC OS 1.26.12.0 beta")),
+        ("Версия", release.get("VERSION", "DC OS 1.26.13.0 beta")),
         ("Ядро", platform.release()),
         ("Рабочий стол", f"KDE Plasma {plasma_version()}"),
         ("Процессор", cpu_name()),
@@ -109,7 +109,7 @@ def main():
 
     version = Gtk.Label()
     version.set_markup(
-        f"<span size='large' foreground='#2f8fd8'>{release.get('VERSION', 'DC OS 1.26.12.0 beta')}</span>"
+        f"<span size='large' foreground='#2f8fd8'>{release.get('VERSION', 'DC OS 1.26.13.0 beta')}</span>"
     )
     version.set_xalign(0)
     titles.pack_start(version, False, False, 0)

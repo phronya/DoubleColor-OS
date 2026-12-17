@@ -1,0 +1,9 @@
+{
+    "KPackageStructure": "Wallpaper/Images",
+    "KPlugin": {
+        "Id": "alt-education",
+        "Name": "ALT Education",
+        "Name[ru]": "Альт Образование",
+        "License": "Distributable"
+    }
+}
