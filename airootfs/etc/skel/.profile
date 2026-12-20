@@ -1,4 +1,4 @@
-# ~/.profile - DC OS
+# ~/.profile - DeltaCore OS
 # Графическую сессию поднимает SDDM (sddm.service в graphical.target).
 # Автозапуск через startx здесь намеренно убран: он конфликтует с SDDM на tty1.
 

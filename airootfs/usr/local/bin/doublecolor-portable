@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# doublecolor-portable - установка DC OS на USB-накопитель / внешний диск
+# doublecolor-portable - установка DeltaCore OS на USB-накопитель / внешний диск
 # ОС ставится целиком (не Live): данные сохранятся между загрузками.
 set -euo pipefail
 
 DEVICE=""
 BOOTLOADER="grub"
 DRY_RUN=0
-LABEL="DOUBLECOLOR"
+LABEL="DELTACORE"
 TARGET="/mnt"
 USER_NAME="doublecolor"
 USER_PASS=""
@@ -41,7 +41,7 @@ usage() {
 
   --device=/dev/sdX                 носитель для установки (обязательно)
   --bootloader=grub|systemd-boot    по умолчанию grub
-  --label=ИМЯ                       метка корневого раздела (DOUBLECOLOR)
+  --label=ИМЯ                       метка корневого раздела (DELTACORE)
   --user=ИМЯ                        имя пользователя (doublecolor)
   --target=ПУТЬ                     точка монтирования (/mnt)
   --dry-run                         показать план, ничего не менять
@@ -210,7 +210,7 @@ say "3/6: установка пакетов (${#PKGS[@]} шт., это долг�
 run pacstrap -K "$TARGET" "${PKGS[@]}"
 
 # ---------- конфигурация ----------
-say "4/6: конфигурация DC OS"
+say "4/6: конфигурация DeltaCore OS"
 copy_file() {
     [ -f "$1" ] || die "на Live нет файла $1"
     install -Dm644 "$1" "$TARGET$2"
@@ -246,7 +246,7 @@ install -d -m 750 "$TARGET/etc/sudoers.d"
 printf '%%wheel ALL=(ALL:ALL) ALL\n' > "$TARGET/etc/sudoers.d/10-wheel"
 chmod 440 "$TARGET/etc/sudoers.d/10-wheel"
 
-echo "   оформление DC OS"
+echo "   оформление DeltaCore OS"
 /usr/share/doublecolor/branding/apply.sh "$TARGET" || \
     die "не удалось применить оформление (нет /usr/share/doublecolor/branding?)"
 
@@ -292,7 +292,7 @@ timeout 3
 editor 0
 EOF
     cat > "$TARGET/boot/loader/entries/doublecolor.conf" <<EOF
-title   DC OS
+title   DeltaCore OS
 linux   /vmlinuz-linux-zen
 initrd  /initramfs-linux-zen.img
 options root=UUID=$uuid rw quiet splash vt.global_cursor_default=0 zswap.enabled=0 nowatchdog
@@ -302,7 +302,7 @@ EOF
 
 if [ "$BOOTLOADER" = "grub" ]; then
     arch-chroot "$TARGET" grub-install --target=x86_64-efi \
-        --efi-directory=/boot --bootloader-id=DoubleColor --removable
+        --efi-directory=/boot --bootloader-id=DeltaCore --removable
     arch-chroot "$TARGET" grub-install --target=i386-pc "$DEVICE"
     arch-chroot "$TARGET" grub-mkconfig -o /boot/grub/grub.cfg
     echo "   GRUB: EFI (--removable) + BIOS"
@@ -321,7 +321,7 @@ umount -R "$TARGET"
 
 cat <<EOF
 
-DC OS установлена на $DEVICE.
+DeltaCore OS установлена на $DEVICE.
 
 Что дальше:
   * выключите машину и загрузитесь с этого носителя;

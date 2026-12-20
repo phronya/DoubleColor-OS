@@ -1,5 +1,5 @@
 #!/bin/sh
-# DC OS
+# DeltaCore OS
 #
 # The system-shutdown hook intentionally performs no extra power-management
 # actions. systemd-shutdown is responsible for unmounting filesystems,

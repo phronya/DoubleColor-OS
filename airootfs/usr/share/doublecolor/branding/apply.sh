@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# apply.sh — переносит оформление и настройки DC OS в уже
+# apply.sh — переносит оформление и настройки DeltaCore OS в уже
 # установленную систему.
 #
 #   apply.sh /mnt
@@ -24,7 +24,7 @@ if [ -f "$TARGET/etc/os-release" ] && [ ! -L "$TARGET/etc/os-release" ]; then
 fi
 install -Dm644 "$BRAND/lsb-release" "$TARGET/etc/lsb-release"
 install -Dm644 "$BRAND/issue" "$TARGET/etc/issue"
-say "/usr/lib/os-release (DC OS 1.26.13.0 beta)"
+say "/usr/lib/os-release (DeltaCore OS 1.26.12.7 beta)"
 
 # --- быстрое выключение ---------------------------------------------------
 install -Dm644 "$BRAND/systemd/10-doublecolor.conf" \
@@ -113,20 +113,28 @@ if [ -f "$TARGET/etc/default/grub" ] || [ -d "$TARGET/boot/grub" ]; then
 fi
 
 # --- меню установленной системы: обычный запуск, безопасная графика,
-#     диагностика, перезагрузка (пункты из $BRAND/grub/40_custom) ------------
+#     диагностика, перезагрузка (пункты из $BRAND/grub/40_custom);
+#     Windows и другие системы добавляет включённый 30_os-prober --------------
 if [ -d "$TARGET/boot/grub" ] && [ -f "$BRAND/grub/40_custom" ]; then
     install -Dm755 "$BRAND/grub/40_custom" "$TARGET/etc/grub.d/40_custom"
     grub_uuid="$(findmnt -no UUID "$TARGET" 2>/dev/null || true)"
     if [ -n "$grub_uuid" ]; then
         sed -i "s/@ROOTUUID@/${grub_uuid}/g" "$TARGET/etc/grub.d/40_custom"
     fi
-    for script in 10_linux 20_linux_xen 30_os-prober 30_uefi-firmware 31_efi_bootnext; do
+    for script in 10_linux 20_linux_xen 30_uefi-firmware 31_efi_bootnext; do
         if [ -f "$TARGET/etc/grub.d/$script" ]; then
             chmod -x "$TARGET/etc/grub.d/$script"
         fi
     done
+    if [ -f "$TARGET/etc/grub.d/30_os-prober" ]; then
+        chmod +x "$TARGET/etc/grub.d/30_os-prober"
+        if [ ! -x "$TARGET/usr/bin/os-prober" ]; then
+            say "ВНИМАНИЕ: в $TARGET нет os-prober — установите пакет os-prober, иначе Windows не найдётся"
+        fi
+        say "/etc/grub.d/30_os-prober включён (Windows и другие системы)"
+    fi
     rm -f "$TARGET/boot/grub/custom.cfg"
-    say "/etc/grub.d/40_custom (обычный запуск, безопасная графика, диагностика)"
+    say "/etc/grub.d/40_custom (DeltaCore OS: обычный запуск, безопасная графика, диагностика)"
 fi
 
 exit 0

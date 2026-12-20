@@ -1,4 +1,4 @@
-# i3 config - DoubleColor
+# i3 config - DeltaCore
 # Mod = Win (Super). Ctrl+Shift+Tab — монитор нагрузки.
 
 set $mod Mod4

@@ -1,4 +1,4 @@
-# DC OS — круглая заставка загрузки и выключения.
+# DeltaCore OS — круглая заставка загрузки и выключения.
 # Кольцо разделено на две половины: левая сплошная, правая штрихованная.
 # Каждые 5,5 секунды половины расходятся, остаются разъединёнными 1 секунду
 # и плавно возвращаются на исходные позиции. Ниже — полоса готовности.
@@ -27,7 +27,7 @@ right.sprite = Sprite(right.image);
 right.sprite.SetPosition(ring_x, ring_y, 30);
 
 # ---------- подпись ----------
-title.image = Image.Text("DC OS", 0.90, 0.95, 1.0);
+title.image = Image.Text("DeltaCore OS", 0.90, 0.95, 1.0);
 title.sprite = Sprite(title.image);
 title.sprite.SetPosition(screen_x + (screen_w - title.image.GetWidth()) / 2,
                          ring_y + ring_px - 26,

@@ -1,4 +1,4 @@
-# DoubleColor: Рабочая система. Список пакетов для mkarchiso.
+# DeltaCore OS: Рабочая система. Список пакетов для mkarchiso.
 # Комментарии вырезаются скриптом prepare.sh перед сборкой.
 
 # --- База данных ---
@@ -17,6 +17,8 @@ reflector
 arch-install-scripts
 grub
 efibootmgr
+# os-prober: поиск Windows и других систем для меню GRUB
+os-prober
 # syslinux обязателен: mkarchiso берёт из него isolinux.bin и *.c32 для bios.syslinux
 syslinux
 sudo

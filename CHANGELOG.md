@@ -1,4 +1,23 @@
-# История версий DC OS
+# История версий DeltaCore OS
+
+## DeltaCore 1.26.12.7 — 20.12.2026
+
+Переименование в DeltaCore OS и загрузка рядом с Windows.
+
+- операционная система переименована в **DeltaCore OS**: `os-release`, `lsb-release`,
+  `issue`, окно «О системе», меню GRUB/Syslinux, подписи установщика, ярлыки,
+  загрузочные экраны (GRUB, Syslinux, Plymouth) и документация; технические пути
+  `/usr/share/doublecolor`, имена скриптов и репозитория сохранены для
+  совместимости с обновлением;
+- двойная загрузка с Windows: в список пакетов добавлен `os-prober`,
+  `/etc/grub.d/30_os-prober` больше не отключается, в `/etc/default/grub`
+  добавлен `GRUB_DISABLE_OS_PROBER=false` — Windows и другие системы
+  появляются в меню GRUB после `grub-mkconfig`;
+- пункт «DeltaCore OS» в `40_custom` получил `--id deltacore`, а `GRUB_DEFAULT`
+  указывает на него, поэтому Windows в меню не перехватывает загрузку по умолчанию;
+- новая графика с именем DeltaCore OS: фон меню GRUB и Syslinux, логотип и
+  подпись Plymouth;
+- версия DeltaCore OS 1.26.12.7 beta.
 
 ## DC 1.26.13.0 — 17.12.2026
 

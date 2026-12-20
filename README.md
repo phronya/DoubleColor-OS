@@ -1,6 +1,6 @@
-# DC OS
+# DeltaCore OS
 
-**Версия: DC OS 1.26.13.0 beta edition**
+**Версия: DeltaCore OS 1.26.12.7 beta edition**
 
 Рабочий дистрибутив на базе Arch Linux: KDE Plasma (Wayland) + SDDM, ядро `linux-zen`,
 ZRAM вместо swap на диске, Wine для 32- и 64-битных Windows-приложений, скрипт монитора нагрузки.
@@ -76,7 +76,7 @@ chmod +x prepare.sh build.sh test-qemu.sh docker-build.sh
 ```
 
 Скрипт сам вызовет `prepare.sh`, затем `sudo mkarchiso`. Время: 15–30 минут,
-результат — `build/out/doublecoloros.iso` + `SHA256SUMS`. Версия в имя файла не
+результат — `build/out/deltacoreos.iso` + `SHA256SUMS`. Версия в имя файла не
 попадает: она хранится в `VERSION`, в `iso_application` и в CHANGELOG.
 Свободного места нужно ~10 ГБ.
 
@@ -101,7 +101,7 @@ chmod +x prepare.sh build.sh test-qemu.sh docker-build.sh
 `archlinux`, локально ничего ставить не нужно.
 
 ```bash
-git init && git add -A && git commit -m "DC OS"
+git init && git add -A && git commit -m "DeltaCore OS"
 git branch -M main
 git remote add origin https://github.com/<ваш-логин>/doublecolor-os.git
 git push -u origin main
@@ -113,21 +113,21 @@ git push -u origin main
 
 | Артефакт | Что внутри |
 |---|---|
-| `doublecoloros` | готовый ISO целиком (если он уложился в лимит) |
-| `doublecoloros-parts` | ISO, разбитый на части по 1800 МБ |
-| `doublecoloros-sha256` | `SHA256SUMS` |
+| `deltacoreos` | готовый ISO целиком (если он уложился в лимит) |
+| `deltacoreos-parts` | ISO, разбитый на части по 1800 МБ |
+| `deltacoreos-sha256` | `SHA256SUMS` |
 
 Если скачался вариант с частями:
 
 ```bash
-cat doublecoloros.iso.part* > doublecoloros.iso
+cat deltacoreos.iso.part* > deltacoreos.iso
 sha256sum -c SHA256SUMS
 ```
 
 Запись на USB (Linux/macOS; на Windows — Rufus или balenaEtcher в режиме DD):
 
 ```bash
-sudo dd if=doublecolor-os.iso of=/dev/sdX bs=8M status=progress oflag=sync
+sudo dd if=deltacoreos.iso of=/dev/sdX bs=8M status=progress oflag=sync
 ```
 
 Workflow лежит в `.github/workflows/build-iso.yml`, запускается по push в `main`,
@@ -192,6 +192,20 @@ sudo doublecolor-install
 swap **не создавать** (ZRAM уже настроен), пользователь в группе `wheel`.
 Разметка на 20 ГБ: `/` — 12 ГБ, `/home` — 7 ГБ, ESP — 512 МБ.
 
+### Двойная загрузка с Windows
+
+Windows при этом не удаляется: в `archinstall` выберите установку на уже
+существующий или отдельно созданный раздел (место под DeltaCore OS можно
+освободить в «Управлении дисками» Windows), а не вариант с очисткой всего диска.
+Скрипт `doublecolor-install` после установки обновляет загрузчик:
+
+- в составе системы есть `os-prober`;
+- `/etc/grub.d/30_os-prober` включён, в `/etc/default/grub` задано
+  `GRUB_DISABLE_OS_PROBER=false` — Windows и другие системы появляются в меню
+  GRUB отдельными пунктами после `grub-mkconfig`;
+- пункт **DeltaCore OS** помечен `--id deltacore`, а `GRUB_DEFAULT=deltacore`,
+  поэтому Windows в меню не становится загрузкой по умолчанию.
+
 Если система уже установлена отдельно:
 
 ```bash
@@ -226,7 +240,7 @@ sudo grub-mkconfig -o /boot/grub/grub.cfg
 Создайте `/boot/loader/entries/doublecolor.conf`:
 
 ```ini
-title   DC OS
+title   DeltaCore OS
 linux   /vmlinuz-linux-zen
 initrd  /intel-ucode.img
 initrd  /amd-ucode.img
@@ -310,7 +324,7 @@ sudo doublecolor-portable --device=/dev/sdX --bootloader=grub
 ```
 
 Разметка: GPT, 1 МиБ BIOS boot, 1 ГиБ ESP (FAT32), 32 ГиБ ext4 с меткой
-`DOUBLECOLOR` и раздел `DATA` (exFAT), который виден в Windows. Требуется не меньше 24 ГБ.
+`DELTACORE` и раздел `DATA` (exFAT), который виден в Windows. Требуется не меньше 24 ГБ.
 
 Защита встроена: скрипт отказывается работать, если указан носитель, с которого
 загружен Live-образ, если на устройстве есть смонтированные разделы или активный
@@ -366,7 +380,7 @@ nano /boot/loader/entries/doublecolor.conf    # для systemd-boot
 # 5. пересобрать initramfs и загрузчик
 mkinitcpio -P
 grub-install --target=x86_64-efi --efi-directory=/boot \
-             --bootloader-id=DoubleColor --removable
+             --bootloader-id=DeltaCore --removable
 grub-install --target=i386-pc /dev/sdY
 grub-mkconfig -o /boot/grub/grub.cfg
 exit
@@ -400,7 +414,7 @@ sudo arch-chroot /mnt
 pacman -S --noconfirm linux-zen intel-ucode amd-ucode
 mkinitcpio -P
 grub-install --target=x86_64-efi --efi-directory=/boot \
-             --bootloader-id=DoubleColor --removable
+             --bootloader-id=DeltaCore --removable
 grub-install --target=i386-pc /dev/sdY
 grub-mkconfig -o /boot/grub/grub.cfg
 exit
@@ -437,7 +451,7 @@ sudo grub-mkconfig -o /boot/grub/grub.cfg
 
 | Диск | Буква |
 |---|---|
-| чистый, только система DoubleColor (ext4/btrfs, EFI, swap) | `A:` |
+| чистый, только система DeltaCore OS (ext4/btrfs, EFI, swap) | `A:` |
 | есть чужие ФС (NTFS, exFAT) или другая ОС | начиная с `C:` |
 | каждый следующий | ближайшая свободная буква |
 
@@ -493,7 +507,7 @@ sudo pacman -S lib32-glibc lib32-libgcc lib32-vulkan-icd-loader lib32-mesa
 - **EAC Linux v2** опирается на Secure Boot + TPM и доверенный список дистрибутивов
   (Ubuntu, Fedora, Debian, openSUSE, Bazzite). Самосборка на Arch в него не входит.
 - **Рабочее решение — dual boot**: Windows на отдельном диске для игр с непреодолимыми
-  античитами, DoubleColor для работы, синглплеера и поддерживаемых онлайн-игр.
+  античитами, DeltaCore OS для работы, синглплеера и поддерживаемых онлайн-игр.
 
 Для работы античиты не нужны вовсе. Именно поэтому сборка сделана work-first: без
 `mangohud`, `gamemode` и игровых рантаймов, которые на 20 ГБ только мешают.
@@ -522,7 +536,7 @@ sudo pacman -S lib32-glibc lib32-libgcc lib32-vulkan-icd-loader lib32-mesa
 |---|---|
 | `mkarchiso: command not found` | `sudo pacman -S archiso` |
 | `No space left on device` в work | work-каталог на tmpfs: `-w /var/tmp/archiso-work` |
-| Загрузка: `archisolabel=DOUBLECOLOR not found` | метка не совпала; `./prepare.sh` проверяет это автоматически |
+| Загрузка: `archisolabel=DELTACORE not found` | метка не совпала; `./prepare.sh` проверяет это автоматически |
 | Чёрный экран после выбора пункта | пункт «без KMS», либо `nomodeset` вручную |
 | SDDM не стартует | `systemctl status sddm`; `journalctl -b -u sddm` |
 | `sysmon.sh` не открывается | `which btop konsole` — скрипт берёт первый доступный терминал |

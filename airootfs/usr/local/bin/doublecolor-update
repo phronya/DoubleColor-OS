@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Одноразовое приложение обновления оболочки DC OS из GitHub.
+"""Приложение обновления оболочки DeltaCore OS из GitHub.
 
-Обновляет только слой оформления и скриптов DoubleColor (брендинг, меню,
+Обновляет только слой оформления и скриптов DeltaCore OS (брендинг, меню,
 темы GRUB и Plymouth, «О системе», автозапуск звука, os-release). Пакеты
 Arch и ядро не трогает — для них есть pacman.
 
-Начиная с DC 0.1.12.1 beta это приложение входит в состав системы
+Начиная с версии 0.1.12.1 beta это приложение входит в состав системы
 и является штатной кнопкой обновления оболочки.
 """
 
@@ -138,7 +138,7 @@ echo "Готово: оболочка обновлена, копия прежни
 
 class Window(Gtk.Window):
     def __init__(self):
-        super().__init__(title="Обновление DC OS")
+        super().__init__(title="Обновление DeltaCore OS")
         self.set_default_size(620, 460)
         self.set_border_width(14)
 
@@ -150,7 +150,7 @@ class Window(Gtk.Window):
         self.add(box)
 
         title = Gtk.Label()
-        title.set_markup("<b>Обновление оболочки DC OS</b>")
+        title.set_markup("<b>Обновление оболочки DeltaCore OS</b>")
         title.set_xalign(0)
         box.pack_start(title, False, False, 0)
 
@@ -189,7 +189,7 @@ class Window(Gtk.Window):
         self.write("Версия системы: %s" % (self.version or "неизвестна"))
 
         self.info.set_text(
-            "Обновляется только оболочка DoubleColor: брендинг, меню, темы, "
+            "Обновляется только оболочка DeltaCore OS: брендинг, меню, темы, "
             "скрипты. Пакеты Arch не затрагиваются."
         )
 

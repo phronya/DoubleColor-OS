@@ -1,10 +1,10 @@
-NAME="DC OS"
-PRETTY_NAME="DC OS 1.26.13.0 beta"
+NAME="DeltaCore OS"
+PRETTY_NAME="DeltaCore OS 1.26.12.7 beta"
 ID=doublecolor
 ID_LIKE=arch
 BUILD_ID=rolling
-VERSION="DC OS 1.26.13.0 beta"
-VERSION_ID=1.26.13.0
+VERSION="DeltaCore OS 1.26.12.7 beta"
+VERSION_ID=1.26.12.7
 VERSION_CODENAME=beta
 ANSI_COLOR="38;2;47;143;216"
 HOME_URL="https://github.com/phronya/DoubleColor-OS"

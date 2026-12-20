@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: DC OS ISO
+    name: DeltaCore OS ISO
     runs-on: ubuntu-latest
     timeout-minutes: 120
     container:
@@ -63,21 +63,21 @@ jobs:
       - name: Инструкция в summary
         run: |
           {
-            echo "## DC OS ${{ steps.ver.outputs.version }}: сборка завершена"
+            echo "## DeltaCore OS ${{ steps.ver.outputs.version }}: сборка завершена"
             echo
             echo "Скачайте артефакты со страницы запуска (внизу, раздел Artifacts)."
             echo
             echo 'Если артефакт заканчивается на `-parts`, ISO разбит на части:'
             echo
             echo '```bash'
-            echo 'cat doublecoloros.iso.part* > doublecoloros.iso'
+            echo 'cat deltacoreos.iso.part* > deltacoreos.iso'
             echo 'sha256sum -c SHA256SUMS'
             echo '```'
             echo
             echo "Запись на USB:"
             echo
             echo '```bash'
-            echo 'sudo dd if=doublecolor-os.iso of=/dev/sdX bs=8M status=progress oflag=sync'
+            echo 'sudo dd if=deltacoreos.iso of=/dev/sdX bs=8M status=progress oflag=sync'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -85,7 +85,7 @@ jobs:
         if: steps.pack.outputs.split == '0'
         uses: actions/upload-artifact@v4
         with:
-          name: doublecoloros
+          name: deltacoreos
           path: build/out/*.iso
           retention-days: 14
           if-no-files-found: error
@@ -94,7 +94,7 @@ jobs:
         if: steps.pack.outputs.split == '1'
         uses: actions/upload-artifact@v4
         with:
-          name: doublecoloros-parts
+          name: deltacoreos-parts
           path: build/out/*.part*
           retention-days: 14
           if-no-files-found: error
@@ -102,7 +102,7 @@ jobs:
       - name: Загрузка контрольных сумм
         uses: actions/upload-artifact@v4
         with:
-          name: doublecoloros-sha256
+          name: deltacoreos-sha256
           path: build/out/SHA256SUMS
           retention-days: 14
           if-no-files-found: error

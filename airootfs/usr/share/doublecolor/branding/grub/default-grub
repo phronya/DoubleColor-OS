@@ -1,4 +1,4 @@
-# Параметры GRUB для DC OS.
+# Параметры GRUB для DeltaCore OS.
 # Применяется установщиком; после изменений: grub-mkconfig -o /boot/grub/grub.cfg
 #
 # Меню показывается 2 секунды и само уходит в загрузку. Параметры ядра
@@ -12,11 +12,17 @@
 # Если на этом компьютере всё равно чёрный экран: в меню GRUB нажать e,
 # дописать в строку linux nomodeset, Ctrl+X. Рабочая замена параметра —
 # amdgpu.dcdebugmask=0x10 (отключение PSR).
+#
+# Двойная загрузка с Windows: GRUB_DISABLE_OS_PROBER=false включает
+# /etc/grub.d/30_os-prober (пакет os-prober), и Windows появляется в меню.
+# GRUB_DEFAULT указывает на пункт DeltaCore OS по его id (--id deltacore
+# в 40_custom), чтобы пункты Windows не перехватывали загрузку по умолчанию.
 
-GRUB_DEFAULT=0
+GRUB_DEFAULT=deltacore
 GRUB_TIMEOUT=2
 GRUB_TIMEOUT_STYLE=menu
-GRUB_DISTRIBUTOR="DC OS"
+GRUB_DISTRIBUTOR="DeltaCore OS"
+GRUB_DISABLE_OS_PROBER=false
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 systemd.show_status=0 udev.log_level=3 vt.global_cursor_default=0 amdgpu.dc=0 systemd.firstboot=0 zswap.enabled=0 nowatchdog"
 GRUB_CMDLINE_LINUX=""
 GRUB_THEME="/boot/grub/themes/doublecolor/theme.txt"

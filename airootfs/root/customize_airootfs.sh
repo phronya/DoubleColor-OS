@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DC OS: настройка готового образа.
+# DeltaCore OS: настройка готового образа.
 # mkarchiso запускает этот файл в chroot после установки пакетов и удаляет его.
 set -euo pipefail
 
@@ -53,7 +53,7 @@ echo "==> заставка при выключении"
 # shutdown работает и без него: unit гасит консоль логотипом перед питанием.
 cat > /etc/systemd/system/doublecolor-shutdown-splash.service <<'SPLASH'
 [Unit]
-Description=Заставка DoubleColor при выключении
+Description=Заставка DeltaCore OS при выключении
 DefaultDependencies=no
 Before=systemd-poweroff.service systemd-halt.service systemd-reboot.service
 After=display-manager.service

@@ -1,9 +1,10 @@
 #!/bin/sh
-# DC OS: меню установленной системы.
+# DeltaCore OS: меню установленной системы.
 # Пункты: обычный запуск, безопасная графика (S), диагностика (D),
 # перезагрузка (R). Плейсхолдер @ROOTUUID@ подставляет apply.sh.
+# Windows и другие системы добавляет 30_os-prober (GRUB_DISABLE_OS_PROBER=false).
 exec tail -n +4 $0
-menuentry "DC OS" --class doublecolor --class os {
+menuentry "DeltaCore OS" --class doublecolor --class os --id deltacore {
     insmod part_gpt
     insmod part_msdos
     insmod ext2

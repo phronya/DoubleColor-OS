@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
-Name=Звук DoubleColor
-Name[en]=DoubleColor Audio
+Name=Звук DeltaCore OS
+Name[en]=DeltaCore OS Audio
 Comment=Запуск PipeWire и WirePlumber в сессии
 Comment[en]=Start PipeWire and WirePlumber in the session
 Exec=/usr/local/bin/doublecolor-audio-start

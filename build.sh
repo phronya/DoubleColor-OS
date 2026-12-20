@@ -30,7 +30,7 @@ version="unknown"
 if [ -f "$here/VERSION" ]; then
     version="$(tr -d '[:space:]' < "$here/VERSION")"
 fi
-echo "==> DC OS версия $version"
+echo "==> DeltaCore OS версия $version"
 
 avail_kb="$(df -Pk "$here/build" | awk 'NR==2 {print $4}')"
 need_kb=$((10 * 1024 * 1024))
@@ -45,10 +45,10 @@ fi
 echo "==> mkarchiso стартует ($(date +%H:%M:%S))"
 mkarchiso -v -w "$work" -o "$out" "$profile"
 
-# mkarchiso добавляет версию в имя файла; оставляем чистое doublecoloros.iso,
+# mkarchiso добавляет версию в имя файла; оставляем чистое deltacoreos.iso,
 # версия хранится в VERSION и внутри образа.
 built="$(ls -t "$out"/*.iso | head -n1)"
-final="$out/doublecoloros.iso"
+final="$out/deltacoreos.iso"
 if [ "$built" != "$final" ]; then
     mv -f "$built" "$final"
 fi
