@@ -9,6 +9,12 @@
   загрузочные экраны (GRUB, Syslinux, Plymouth) и документация; технические пути
   `/usr/share/doublecolor`, имена скриптов и репозитория сохранены для
   совместимости с обновлением;
+- добавлен установщик «рядом с Windows» (`doublecolor-install --alongside-windows`,
+  пункт 1 в меню `doublecolor-install`): находит Windows и её EFI-раздел, проверяет
+  UEFI и свободное место (при необходимости предлагает автоматически сжать NTFS
+  через `ntfsresize`), создаёт новый раздел ext4 без форматирования EFI и разделов
+  Windows, ставит систему и GRUB в `EFI/DeltaCore` с записью `DeltaCore` в UEFI и
+  генерирует меню с `os-prober` (DeltaCore OS по умолчанию и Windows);
 - двойная загрузка с Windows: в список пакетов добавлен `os-prober`,
   `/etc/grub.d/30_os-prober` больше не отключается, в `/etc/default/grub`
   добавлен `GRUB_DISABLE_OS_PROBER=false` — Windows и другие системы

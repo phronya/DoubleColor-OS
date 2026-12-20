@@ -32,6 +32,7 @@ file_permissions=(
   ["/etc/skel/.local/bin/install-chrome.sh"]="0:0:755"
   ["/etc/skel/.local/bin/doublecolor-postinstall.sh"]="0:0:755"
   ["/usr/local/bin/doublecolor-install"]="0:0:755"
+  ["/usr/local/bin/doublecolor-install-alongside"]="0:0:755"
   ["/usr/local/bin/doublecolor-portable"]="0:0:755"
   ["/usr/local/bin/doublecolor-about"]="0:0:755"
   ["/usr/share/doublecolor/branding/apply.sh"]="0:0:755"

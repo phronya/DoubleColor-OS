@@ -1,0 +1,768 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Установка DeltaCore OS рядом с Windows (UEFI) без удаления Windows.
+
+Скрипт запускается с Live-образа DeltaCore OS под root:
+    sudo doublecolor-install --alongside-windows
+или пунктом 2 из меню sudo doublecolor-install.
+
+Что делает:
+  1. находит установленную Windows и её EFI-раздел (EFI/Microsoft);
+  2. ищет свободное неразмеченное место на том же диске (не меньше 20 ГиБ);
+     если места мало — предлагает автоматически сжать NTFS-раздел Windows
+     (ntfsresize) и освободить нужный объём;
+  3. создаёт один новый раздел ext4 (DELTACORE) в свободном месте;
+     EFI-раздел и разделы Windows не форматируются и не удаляются;
+  4. ставит пакеты DeltaCore OS (pacstrap), переносит конфигурацию и оформление;
+  5. ставит в EFI-раздел загрузчик DeltaCore (не затирая Windows Boot Manager)
+     и генерирует grub.cfg с os-prober — в меню GRUB появятся DeltaCore OS и Windows;
+  6. пункт DeltaCore OS остаётся загрузкой по умолчанию (GRUB_DEFAULT=deltacore).
+
+Требования: загрузка Live в UEFI-режиме, Windows установлена в UEFI,
+достаточно места на диске (>= 20 ГиБ свободно или на NTFS-разделе Windows),
+отключены Быстрый запуск Windows (Fast Startup) и BitLocker на разделе Windows.
+"""
+import argparse
+import getpass
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+TARGET = "/mnt"
+ROOT_LABEL = "DELTACORE"
+MIN_ROOT_GIB = 20
+DEFAULT_ROOT_GIB = 32
+MARGIN_BYTES = 256 * 1024 * 1024  # запас при сжатии NTFS
+ESP_MIN_FREE = 25 * 1024 * 1024   # минимум свободного места на EFI-разделе
+KEEP_NTFS_FREE = 512 * 1024 * 1024
+
+PACKAGES_FILE = "/usr/share/doublecolor/packages.txt"
+PORTABLE_CONF = "/usr/share/doublecolor/portable/mkinitcpio.conf"
+BRAND_APPLY = "/usr/share/doublecolor/branding/apply.sh"
+LIVE_ONLY = {"mkinitcpio-archiso", "archiso", "squashfs-tools", "archinstall"}
+
+
+def say(text):
+    print("\n\033[1m==> %s\033[0m" % text, flush=True)
+
+
+def info(text):
+    print("   %s" % text, flush=True)
+
+
+def die(text):
+    print("\nОШИБКА: %s" % text, file=sys.stderr, flush=True)
+    sys.exit(1)
+
+
+def fmt_size(num):
+    return "%.1f ГиБ" % (num / (1024 ** 3))
+
+
+def ask(prompt):
+    try:
+        return input(prompt).strip()
+    except EOFError:
+        return ""
+
+
+def run(cmd, check=True, capture=False, input_text=None, print_cmd=True):
+    env = os.environ.copy()
+    env["LC_ALL"] = "C"
+    if print_cmd and not capture:
+        print("   $ " + " ".join(shlex.quote(str(c)) for c in cmd), flush=True)
+    try:
+        res = subprocess.run(
+            [str(c) for c in cmd],
+            input=input_text,
+            text=True,
+            capture_output=capture,
+            env=env,
+        )
+    except FileNotFoundError:
+        if not check:
+            return subprocess.CompletedProcess(cmd, 127, "", "not found")
+        die("не найдена программа: %s" % cmd[0])
+    if check and res.returncode != 0:
+        if capture:
+            out = ((res.stdout or "") + "\n" + (res.stderr or "")).strip()
+            if out:
+                print(out, file=sys.stderr)
+        die("команда завершилась с ошибкой (код %d): %s" % (res.returncode, cmd[0]))
+    return res
+
+
+def command_exists(name):
+    return shutil.which(name) is not None
+
+
+def lsblk_devices():
+    res = run(
+        ["lsblk", "-J", "-b", "-o",
+         "NAME,PATH,KNAME,TYPE,SIZE,FSTYPE,PARTTYPE,PARTN,MOUNTPOINT,LABEL,UUID"],
+        capture=True,
+    )
+    return json.loads(res.stdout).get("blockdevices", [])
+
+
+def part_path(part):
+    return part.get("PATH") or ("/dev/" + part["NAME"])
+
+
+def children_of(disk):
+    return [p for p in (disk.get("children") or []) if p.get("TYPE") == "part"]
+
+
+def is_esp(part):
+    fstype = (part.get("FSTYPE") or "").lower()
+    ptype = (part.get("PARTTYPE") or "").lower()
+    return fstype in ("vfat", "fat", "fat32") or ptype.startswith("c12a7328")
+
+
+def is_ntfs(part):
+    return (part.get("FSTYPE") or "").lower() in ("ntfs", "ntfs3", "fuseblk")
+
+
+def mount_ro(part, fstype_hint=None):
+    path = part_path(part)
+    mnt = tempfile.mkdtemp(prefix="dc-probe-")
+    attempts = []
+    if fstype_hint:
+        attempts.append(["mount", "-t", fstype_hint, "-o", "ro,nosuid,nodev", path, mnt])
+    attempts += [
+        ["mount", "-o", "ro,nosuid,nodev", path, mnt],
+        ["mount", "-t", "ntfs3", "-o", "ro,nosuid,nodev", path, mnt],
+        ["mount", "-t", "ntfs-3g", "-o", "ro,nosuid,nodev", path, mnt],
+    ]
+    for cmd in attempts:
+        res = subprocess.run(cmd, text=True, capture_output=True)
+        if res.returncode == 0:
+            return mnt
+    shutil.rmtree(mnt, ignore_errors=True)
+    return None
+
+
+def umount_force(mnt):
+    for _ in range(3):
+        res = subprocess.run(["umount", mnt], text=True, capture_output=True)
+        if res.returncode == 0:
+            shutil.rmtree(mnt, ignore_errors=True)
+            return True
+        time.sleep(1)
+    shutil.rmtree(mnt, ignore_errors=True)
+    return False
+
+
+def has_microsoft_efi(mnt):
+    efi = os.path.join(mnt, "EFI")
+    if not os.path.isdir(efi):
+        return False
+    try:
+        return any(n.lower() == "microsoft" for n in os.listdir(efi))
+    except OSError:
+        return False
+
+
+def has_windows_dir(mnt):
+    try:
+        for name in os.listdir(mnt):
+            if name.lower() == "windows" and os.path.isdir(os.path.join(mnt, name)):
+                return True
+    except OSError:
+        pass
+    return False
+
+
+def detect_windows(disks, only_disk=None):
+    """Возвращает (disk_dev, disk_obj, esp_part, windows_parts, notes)."""
+    found = []
+    for disk in disks:
+        if disk.get("TYPE") != "disk":
+            continue
+        dev = part_path(disk)
+        if only_disk and dev != only_disk and disk.get("NAME") != only_disk:
+            continue
+        esp = None
+        win_parts = []
+        ntfs_candidates = []
+        notes = []
+        for part in children_of(disk):
+            node = part_path(part)
+            if is_esp(part):
+                mnt = mount_ro(part, "vfat")
+                if mnt:
+                    try:
+                        if has_microsoft_efi(mnt):
+                            esp = part
+                    finally:
+                        umount_force(mnt)
+            elif is_ntfs(part):
+                ntfs_candidates.append(part)
+                mnt = mount_ro(part)
+                if mnt:
+                    try:
+                        if has_windows_dir(mnt):
+                            win_parts.append(part)
+                    finally:
+                        umount_force(mnt)
+        if esp and not win_parts and ntfs_candidates:
+            largest = max(ntfs_candidates, key=lambda p: int(p.get("SIZE") or 0))
+            win_parts = [largest]
+            notes.append("Windows на NTFS не удалось смонтировать только для чтения — считаю разделом Windows %s"
+                         % part_path(largest))
+        if win_parts and not esp:
+            notes.append("Windows найдена, но на диске нет EFI-раздела с EFI/Microsoft")
+        if esp and win_parts:
+            found.append((dev, disk, esp, win_parts, notes))
+    if not found:
+        return None
+    return found[0]
+
+
+def free_gaps(disk_dev):
+    res = run(["sfdisk", "-J", disk_dev], capture=True)
+    table = json.loads(res.stdout)["partitiontable"]
+    ss = int(table.get("sectorsize", 512))
+    first = int(table.get("firstlba", 2048))
+    last = int(table.get("lastlba"))
+    parts = []
+    for p in table.get("partitions", []) or []:
+        if p.get("start") is None or p.get("size") is None:
+            continue
+        parts.append((int(p["start"]), int(p["size"])))
+    parts.sort()
+    align = max(1, (1024 * 1024) // ss)
+    gaps = []
+    cursor = first
+    for start, size in parts:
+        if start > cursor:
+            gs, ge = cursor, start - 1
+            astart = ((gs + align - 1) // align) * align
+            if astart <= ge:
+                gaps.append((astart, ge, (ge - astart + 1) * ss, gs))
+        cursor = max(cursor, start + size)
+    if cursor <= last:
+        gs, ge = cursor, last
+        astart = ((gs + align - 1) // align) * align
+        if astart <= ge:
+            gaps.append((astart, ge, (ge - astart + 1) * ss, gs))
+    gaps.sort(key=lambda x: x[2], reverse=True)
+    return ss, gaps
+
+
+def ntfs_info(part):
+    res = run(["ntfsresize", "-f", "-i", part_path(part)], capture=True, check=False)
+    out = (res.stdout or "") + "\n" + (res.stderr or "")
+    if res.returncode != 0:
+        return None, out
+    cur = re.search(r"Current volume size:\s+(\d+)\s+bytes", out)
+    mn = re.search(r"Estimated minimum size:\s+(\d+)\s+bytes", out)
+    if not cur:
+        return None, out
+    cur_bytes = int(cur.group(1))
+    min_bytes = int(mn.group(1)) if mn else 0
+    return (cur_bytes, min_bytes), out
+
+
+def choose_partition_number(disk_obj):
+    nums = []
+    for part in children_of(disk_obj):
+        try:
+            nums.append(int(part.get("PARTN") or 0))
+        except ValueError:
+            pass
+    n = (max(nums) + 1) if nums else 1
+    if n > 128:
+        die("на диске нет свободных номеров разделов GPT")
+    return n
+
+
+def create_ext4_partition(disk_dev, disk_obj, gap, alloc_bytes, ss):
+    align_end = alloc_bytes // ss
+    start, gap_end, gap_bytes = gap[0], gap[1], gap[2]
+    if align_end <= 0 or align_end > (gap_end - start + 1):
+        die("внутренняя ошибка: запрошенный размер раздела больше свободного места")
+    end = start + align_end - 1
+    num = choose_partition_number(disk_obj)
+    run(["sgdisk", "-n", "%d:%d:%d" % (num, start, end),
+         "-t", "%d:8300" % num, "-c", "%d:%s" % (num, ROOT_LABEL), disk_dev])
+    run(["partprobe", disk_dev], check=False)
+    run(["udevadm", "settle"], check=False)
+    node = None
+    for _ in range(20):
+        for d in lsblk_devices():
+            if part_path(d) == disk_dev:
+                for p in children_of(d):
+                    if str(p.get("PARTN")) == str(num):
+                        node = part_path(p)
+        if node and os.path.exists(node):
+            break
+        time.sleep(0.5)
+    if not node or not os.path.exists(node):
+        die("не удалось найти новый раздел %s%d после создания" % (disk_dev, num))
+    return node
+
+
+def mount_target(root_part, esp_part):
+    if os.path.ismount(TARGET):
+        die("%s уже смонтирован — отмонтируйте его" % TARGET)
+    os.makedirs(TARGET, exist_ok=True)
+    run(["mount", root_part, TARGET])
+    os.makedirs(os.path.join(TARGET, "boot"), exist_ok=True)
+    run(["mount", esp_part, os.path.join(TARGET, "boot")])
+
+
+def cleanup_mounts():
+    boot = os.path.join(TARGET, "boot")
+    if os.path.ismount(boot):
+        subprocess.run(["umount", boot], text=True, capture_output=True)
+    if os.path.ismount(TARGET):
+        for _ in range(3):
+            if subprocess.run(["umount", "-R", TARGET], text=True, capture_output=True).returncode == 0:
+                break
+            time.sleep(1)
+
+
+def read_packages():
+    if not os.path.isfile(PACKAGES_FILE):
+        die("нет списка пакетов: %s" % PACKAGES_FILE)
+    pkgs = []
+    with open(PACKAGES_FILE, encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.split("#", 1)[0].strip()
+            if not line or line in LIVE_ONLY:
+                continue
+            pkgs.extend(line.split())
+    if not pkgs:
+        die("список пакетов пуст")
+    return pkgs
+
+
+def copy_file(src, dst_rel):
+    dst = TARGET + dst_rel
+    if not os.path.isfile(src):
+        die("на Live нет файла %s" % src)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    shutil.copyfile(src, dst)
+    os.chmod(dst, 0o644)
+    info(dst_rel)
+
+
+def install_config(pkgs, user_name, user_pass):
+    say("Установка пакетов DeltaCore OS (%d шт., это долго)" % len(pkgs))
+    run(["pacstrap", "-K", TARGET] + pkgs)
+
+    say("Конфигурация DeltaCore OS")
+    copy_file("/etc/pacman.conf", "/etc/pacman.conf")
+    copy_file("/etc/locale.gen", "/etc/locale.gen")
+    copy_file("/etc/locale.conf", "/etc/locale.conf")
+    copy_file("/etc/vconsole.conf", "/etc/vconsole.conf")
+    copy_file("/etc/hostname", "/etc/hostname")
+    copy_file("/etc/hosts", "/etc/hosts")
+    copy_file("/etc/sysctl.d/99-work.conf", "/etc/sysctl.d/99-work.conf")
+    copy_file("/etc/systemd/journald.conf.d/99-work.conf", "/etc/systemd/journald.conf.d/99-work.conf")
+    copy_file("/etc/systemd/zram-generator.conf", "/etc/systemd/zram-generator.conf")
+    copy_file(PORTABLE_CONF, "/etc/mkinitcpio.conf")
+
+    info("/etc/skel")
+    os.makedirs(TARGET + "/etc/skel", exist_ok=True)
+    run(["cp", "-a", "/etc/skel/.", TARGET + "/etc/skel/"])
+
+    if os.path.isfile("/usr/local/bin/doublecolor-update"):
+        dst = TARGET + "/usr/local/bin/doublecolor-update"
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile("/usr/local/bin/doublecolor-update", dst)
+        os.chmod(dst, 0o755)
+        info("/usr/local/bin/doublecolor-update")
+
+    src = "/usr/share/applications/doublecolor-update.desktop"
+    if os.path.isfile(src):
+        dst = TARGET + "/usr/share/applications/doublecolor-update.desktop"
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(src, dst)
+        os.chmod(dst, 0o644)
+        info("/usr/share/applications/doublecolor-update.desktop")
+
+    sudoers = TARGET + "/etc/sudoers.d/10-wheel"
+    os.makedirs(os.path.dirname(sudoers), exist_ok=True)
+    with open(sudoers, "w", encoding="utf-8") as fh:
+        fh.write("%wheel ALL=(ALL:ALL) ALL\n")
+    os.chmod(sudoers, 0o440)
+
+    info("оформление DeltaCore OS")
+    run(["bash", BRAND_APPLY, TARGET])
+
+    # 40_custom/default-grub/тема уже лежат в /boot/grub/themes и /etc/grub.d
+    fstab = run(["genfstab", "-U", TARGET], capture=True).stdout
+    lines = []
+    for line in fstab.splitlines():
+        s = line.strip()
+        if s.startswith("#"):
+            continue
+        fields = s.split()
+        if len(fields) >= 2 and fields[1] in ("/", "/boot"):
+            lines.append(line)
+    with open(TARGET + "/etc/fstab", "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    info("/etc/fstab: только / и /boot")
+
+    run(["arch-chroot", TARGET, "useradd", "-m", "-G", "wheel", "-s", "/bin/bash", user_name])
+    res = subprocess.run(
+        ["arch-chroot", TARGET, "chpasswd"],
+        input="%s:%s\n" % (user_name, user_pass),
+        text=True,
+        capture_output=True,
+    )
+    if res.returncode != 0:
+        die("не удалось установить пароль пользователя: " + (res.stderr or res.stdout))
+    info("пользователь %s добавлен в wheel" % user_name)
+
+    say("initramfs, сервисы, загрузчик")
+    run(["arch-chroot", TARGET, "ln", "-sf", "/usr/share/zoneinfo/Asia/Yekaterinburg", "/etc/localtime"])
+    run(["arch-chroot", TARGET, "locale-gen"])
+    run(["arch-chroot", TARGET, "mkinitcpio", "-P"])
+
+    chroot_script = """
+for unit in NetworkManager.service systemd-timesyncd.service \\
+            sddm.service fstrim.timer paccache.timer; do
+    systemctl enable "$unit" 2>/dev/null || echo "   пропущено: $unit"
+done
+systemctl enable bluetooth.service 2>/dev/null || true
+systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
+for unit in cups.service cups.socket cups.path avahi-daemon.service \\
+            avahi-daemon.socket pcscd.socket ModemManager.service; do
+    systemctl disable "$unit" 2>/dev/null || true
+done
+systemctl set-default graphical.target
+systemctl daemon-reload
+"""
+    run(["arch-chroot", TARGET, "/bin/bash", "-c", chroot_script])
+
+
+def install_grub():
+    say("Загрузчик GRUB (UEFI, без перезаписи Windows Boot Manager)")
+    run(["arch-chroot", TARGET, "grub-install", "--target=x86_64-efi",
+         "--efi-directory=/boot", "--bootloader-id=DeltaCore", "--recheck"])
+    res = run(["arch-chroot", TARGET, "grub-mkconfig", "-o", "/boot/grub/grub.cfg"],
+              capture=True, check=False)
+    out = (res.stdout or "") + "\n" + (res.stderr or "")
+    if res.returncode != 0:
+        print(out)
+        die("grub-mkconfig завершился с ошибкой — система установлена, но меню загрузки не создано")
+    cfg_path = TARGET + "/boot/grub/grub.cfg"
+    cfg = Path(cfg_path).read_text(encoding="utf-8", errors="replace") if os.path.exists(cfg_path) else ""
+    has_dc = "DeltaCore OS" in cfg
+    has_win = "Windows" in cfg or "windows" in cfg
+    if not has_dc:
+        print("ВНИМАНИЕ: в grub.cfg не найден пункт DeltaCore OS — проверьте /etc/grub.d/40_custom")
+    if has_win:
+        info("в меню GRUB найдена Windows (os-prober)")
+    else:
+        print("\nВНИМАНИЕ: os-prober не нашёл Windows в меню GRUB.")
+        print("После первой загрузки выполните в DeltaCore OS:")
+        print("  sudo os-prober && sudo grub-mkconfig -o /boot/grub/grub.cfg")
+        print("Windows также остаётся доступной через UEFI Boot Menu (F12/F8).")
+
+
+def show_plan(disk_dev, esp_part, win_parts, gap, root_gib):
+    say("План установки рядом с Windows")
+    print("   диск            : %s" % disk_dev)
+    print("   EFI-раздел      : %s (не форматируется)" % part_path(esp_part))
+    print("   разделы Windows : %s (не форматируются)" %
+          ", ".join(part_path(p) for p in win_parts))
+    start, end, bytes_ = gap[0], gap[1], gap[2]
+    alloc = min(bytes_, root_gib * 1024 ** 3)
+    print("   новый раздел    : %s (ext4, метка %s)" % (fmt_size(alloc), ROOT_LABEL))
+    print("   меню GRUB       : DeltaCore OS + Windows (os-prober), по умолчанию DeltaCore OS")
+    print("   пользователь    : doublecolor")
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog="doublecolor-install-alongside",
+        description="Установка DeltaCore OS рядом с Windows (UEFI) без удаления Windows и её EFI-раздела",
+    )
+    parser.add_argument("--disk", help="диск с Windows (например /dev/nvme0n1), иначе определяется автоматически")
+    parser.add_argument("--root-gb", type=int, default=DEFAULT_ROOT_GIB,
+                        help="размер нового раздела под DeltaCore OS в ГиБ (по умолчанию %d, минимум %d)"
+                             % (DEFAULT_ROOT_GIB, MIN_ROOT_GIB))
+    parser.add_argument("--user", default="doublecolor", help="имя пользователя (по умолчанию doublecolor)")
+    parser.add_argument("--target", default="/mnt", help="точка монтирования (по умолчанию /mnt)")
+    parser.add_argument("--dry-run", action="store_true", help="только показать план, ничего не менять")
+    parser.add_argument("--yes", action="store_true", help="не спрашивать подтверждения (сжатие NTFS — тоже да)")
+    parser.add_argument("--no-shrink", action="store_true", help="не сжимать NTFS автоматически")
+    args = parser.parse_args()
+
+    global TARGET
+    TARGET = args.target
+
+    if os.geteuid() != 0:
+        die("нужен root: sudo doublecolor-install-alongside ...")
+    if args.root_gb < MIN_ROOT_GIB:
+        die("--root-gb должен быть не меньше %d" % MIN_ROOT_GIB)
+
+    for tool in ("lsblk", "sfdisk", "sgdisk", "parted", "partprobe", "udevadm", "mkfs.ext4",
+                 "wipefs", "pacstrap", "genfstab", "arch-chroot", "blkid", "mount"):
+        if not command_exists(tool):
+            die("не найдена программа %s — установите пакеты arch-install-scripts, gptfdisk, e2fsprogs, util-linux" % tool)
+    if not os.path.isfile(PACKAGES_FILE) or not os.path.isfile(BRAND_APPLY) or not os.path.isfile(PORTABLE_CONF):
+        die("скрипт рассчитан на запуск с Live-образа DeltaCore OS")
+
+    if not os.path.isdir("/sys/firmware/efi"):
+        die("Windows: эта установка поддерживается только в UEFI-режиме. "
+            "Загрузите Live-образ в UEFI (не Legacy/CSM) и повторите.")
+
+    say("Поиск Windows и EFI-раздела")
+    disks = lsblk_devices()
+    found = detect_windows(disks, args.disk)
+    if not found:
+        bitlocker = any(
+            "bitlocker" in (p.get("FSTYPE") or "").lower()
+            for d in disks for p in children_of(d)
+        )
+        if bitlocker:
+            die("На разделе Windows включён BitLocker. Отключите BitLocker в Windows "
+                "(или приостановьте шифрование), затем повторите установку.")
+        die("Windows (UEFI) не найдена: нет диска, где есть EFI-раздел с EFI/Microsoft и NTFS-раздел с Windows. "
+            "Если Windows установлена в Legacy-режиме — этот режим не поддерживается.")
+    disk_dev, disk_obj, esp_part, win_parts, notes = found
+    for n in notes:
+        info(n)
+    info("диск: %s" % disk_dev)
+    info("EFI Windows: %s" % part_path(esp_part))
+    info("разделы Windows: %s" % ", ".join("%s (%s)" % (part_path(p), fmt_size(int(p["SIZE"]))) for p in win_parts))
+
+    # проверка, что разделы диска не смонтированы
+    for part in children_of(disk_obj):
+        if part.get("MOUNTPOINT"):
+            die("раздел %s уже смонтирован (%s) — отмонтируйте его и повторите" % (part_path(part), part["MOUNTPOINT"]))
+
+    say("Свободное место на диске")
+    ss, gaps = free_gaps(disk_dev)
+    root_gib = args.root_gb
+    required = root_gib * 1024 ** 3
+    min_required = MIN_ROOT_GIB * 1024 ** 3
+    largest = gaps[0] if gaps else None
+    info("размер сектора: %d, максимальный свободный промежуток: %s" %
+         (ss, fmt_size(largest[2]) if largest else "нет"))
+
+    if largest and largest[2] >= required:
+        gap = largest
+        alloc = required
+    elif largest and largest[2] >= min_required and largest[2] < required:
+        # есть от 20 ГиБ до root_gb — используем всё (с округлением вниз до МиБ)
+        use_bytes = (largest[2] // (1024 * 1024)) * 1024 * 1024
+        if use_bytes < min_required:
+            die("свободного места %s меньше минимума %d ГиБ" % (fmt_size(largest[2]), MIN_ROOT_GIB))
+        info("свободного места %s — для раздела будет использовано %s (запрошено %d ГиБ)" %
+             (fmt_size(largest[2]), fmt_size(use_bytes), root_gib))
+        gap = largest
+        alloc = use_bytes
+    else:
+        # нужно сжатие NTFS
+        info("свободного места недостаточно (нужно минимум %d ГиБ, есть %s)" %
+             (MIN_ROOT_GIB, fmt_size(largest[2]) if largest else "0"))
+        if args.no_shrink:
+            die("освободите место в Windows («Управление дисками» → сжать том) или запустите без --no-shrink")
+        if not command_exists("ntfsresize"):
+            die("не найден ntfsresize (пакет ntfs-3g) — сжать NTFS автоматически нельзя. "
+                "Сожмите том в Windows и повторите.")
+        # пробуем кандидатов: NTFS-раздел, примыкающий к самому большому промежутку, затем остальные
+        largest_start = largest[3] if largest else None
+        candidates = list(win_parts)
+        candidates.sort(key=lambda p: (
+            0 if (largest_start is not None and _part_end_sector(disk_dev, p) == largest_start) else 1,
+            -int(p["SIZE"]),
+        ))
+        chosen = None
+        chosen_info = None
+        for cand in candidates:
+            info_obj, out = ntfs_info(cand)
+            if info_obj is None:
+                info("ntfsresize не может проверить %s (возможно, Windows не выключена до конца / включён BitLocker)" % part_path(cand))
+                continue
+            cur_bytes, min_bytes = info_obj
+            if min_bytes <= 0:
+                continue
+            max_shrink = max(0, cur_bytes - min_bytes - KEEP_NTFS_FREE)
+            cand_start = _part_start_sector(disk_dev, cand)
+            cand_end = _part_end_sector(disk_dev, cand)
+            if largest and (cand_end == largest[3] or cand_start == (largest[3] + largest[2] // ss)):
+                # раздел примыкает к самому большому свободному промежутку:
+                # его сжатие даст нужный объём вместе с этим промежутком
+                base_avail = largest[2]
+                adjacent = True
+                need = max(0, required - base_avail) + MARGIN_BYTES
+            else:
+                base_avail = 0
+                adjacent = False
+                need = required + MARGIN_BYTES
+            if max_shrink >= need:
+                chosen = cand
+                chosen_info = (cur_bytes, min_bytes, max_shrink, need, adjacent, base_avail)
+                break
+            else:
+                info("раздел %s: можно сжать максимум на %s, а нужно %s" %
+                     (part_path(cand), fmt_size(max_shrink), fmt_size(need)))
+        if chosen is None:
+            die("недостаточно места даже с учётом сжатия NTFS: освободите место в Windows "
+                "(сожмите том в «Управлении дисками») или удалите ненужные файлы на разделе Windows.")
+        cur_bytes, min_bytes, max_shrink, need, adjacent, base_avail = chosen_info
+        # сжимаем ровно настолько, насколько нужно для раздел требуемого размера + запас
+        freed = required - base_avail + MARGIN_BYTES
+        freed = ((freed + 1024 * 1024 - 1) // (1024 * 1024)) * 1024 * 1024
+        freed = min(freed, max_shrink)
+        new_fs_size = ((cur_bytes - freed) // (1024 * 1024)) * 1024 * 1024
+        info("раздел Windows %s: текущий %s, можно сжать максимум на %s" %
+             (part_path(chosen), fmt_size(cur_bytes), fmt_size(max_shrink)))
+        info("предлагается сжать его до %s, освободив %s" %
+             (fmt_size(new_fs_size), fmt_size(cur_bytes - new_fs_size)))
+        print("\nВАЖНО: Windows должна быть выключена полностью (Быстрый запуск/гибернация отключены),")
+        print("       BitLocker на разделе отключён. Сжатие меняет таблицу разделов — сделайте резервную копию.")
+        if not args.yes and not args.dry_run:
+            ans = ask("Сжать раздел Windows и продолжить? [y/N] ")
+            if ans.lower() not in ("y", "yes", "д", "да"):
+                die("отменено пользователем")
+        if args.dry_run:
+            info("[dry-run] сжатие раздела не выполняется")
+            gap = None
+        else:
+            say("Сжатие NTFS-раздела Windows")
+            print("   $ ntfsresize -f -s %d %s" % (new_fs_size, part_path(chosen)), flush=True)
+            res = run(["ntfsresize", "-f", "-s", str(new_fs_size), part_path(chosen)],
+                      capture=True, check=False)
+            if res.returncode != 0:
+                print(((res.stdout or "") + "\n" + (res.stderr or "")).strip())
+                die("ntfsresize не смог сжать раздел (частая причина: Windows hibernated / fast startup / dirty). "
+                    "Загрузите Windows, выполните chkdsk, выключите с Shift (полное выключение) или сожмите том вручную.")
+            # уменьшаем запись раздела в таблице
+            part_num = _part_number(chosen)
+            new_end = int(_part_start_sector(disk_dev, chosen)) + new_fs_size // ss - 1
+            run(["parted", "-s", disk_dev, "unit", "s", "resizepart", str(part_num), str(new_end)])
+            run(["partprobe", disk_dev], check=False)
+            run(["udevadm", "settle"], check=False)
+            time.sleep(2)
+            _, gaps2 = free_gaps(disk_dev)
+            if not gaps2 or gaps2[0][2] < min_required:
+                info("после сжатия максимальный свободный промежуток: %s" %
+                     (fmt_size(gaps2[0][2]) if gaps2 else "0"))
+                die("после сжатия не появилось достаточно свободного места — проверьте таблицу разделов")
+            gap = gaps2[0]
+            alloc = min(required, gap[2])
+
+    if args.dry_run:
+        if gap is None:
+            print("\n[dry-run] планируется сжатие NTFS и создание раздела %s ГиБ; изменения не вносились." % root_gib)
+        else:
+            show_plan(disk_dev, esp_part, win_parts, gap, root_gib)
+            print("\n[dry-run] изменения не вносились.")
+        return
+
+    show_plan(disk_dev, esp_part, win_parts, gap, root_gib)
+
+    # пользователь и пароль
+    user_name = args.user or "doublecolor"
+    if not re.match(r"^[a-z_][a-z0-9_-]*$", user_name):
+        die("недопустимое имя пользователя: %s" % user_name)
+    user_pass = ""
+    if not args.yes:
+        print("\nВНИМАНИЕ: новый раздел в свободном месте будет отформатирован в ext4 — данные в свободном месте будут уничтожены.")
+        print("Разделы Windows и EFI-раздел НЕ форматируются.")
+        ans = ask("Продолжить установку? Введите 'да' для подтверждения: ")
+        if ans.lower() not in ("да", "д", "yes", "y"):
+            die("отменено пользователем")
+    while True:
+        try:
+            p1 = getpass.getpass("Пароль для %s: " % user_name)
+            p2 = getpass.getpass("Повторите пароль: ")
+        except EOFError:
+            die("не удалось прочитать пароль")
+        if not p1:
+            print("Пустой пароль недопустим.")
+            continue
+        if p1 != p2:
+            print("Пароли не совпадают.")
+            continue
+        user_pass = p1
+        break
+
+    pkgs = read_packages()
+    cleanup_done = {"done": False}
+
+    def cleanup():
+        if not cleanup_done["done"]:
+            cleanup_done["done"] = True
+            cleanup_mounts()
+    import atexit
+    atexit.register(cleanup)
+
+    try:
+        say("Создание раздела и форматирование")
+        root_part = create_ext4_partition(disk_dev, disk_obj, gap, alloc, ss)
+        info("новый раздел: %s" % root_part)
+        run(["wipefs", "-a", root_part])
+        run(["mkfs.ext4", "-L", ROOT_LABEL, "-F", root_part])
+
+        say("Монтирование")
+        mount_target(root_part, part_path(esp_part))
+
+        # проверка свободного места на EFI-разделе
+        st = os.statvfs(os.path.join(TARGET, "boot"))
+        free_esp = st.f_bavail * st.f_frsize
+        info("свободно на EFI-разделе: %s" % fmt_size(free_esp))
+        if free_esp < ESP_MIN_FREE:
+            die("на EFI-разделе слишком мало места (%s, нужно минимум %s). Освободите место в EFI/Microsoft или используйте другой диск."
+                % (fmt_size(free_esp), fmt_size(ESP_MIN_FREE)))
+        # чтобы apply.sh установил 40_custom и тему GRUB до grub-install
+        os.makedirs(os.path.join(TARGET, "boot", "grub"), exist_ok=True)
+
+        install_config(pkgs, user_name, user_pass)
+        install_grub()
+    finally:
+        cleanup()
+
+    say("Готово")
+    print("""
+DeltaCore OS установлена рядом с Windows.
+  * Windows и её загрузчик не изменялись; EFI-раздел не форматировался.
+  * При загрузке выберите DeltaCore OS или Windows в меню GRUB (по умолчанию — DeltaCore OS).
+  * Пользователь: %s; сессия — Plasma (Wayland) через SDDM.
+  * Если Windows не появилась в меню GRUB: sudo os-prober && sudo grub-mkconfig -o /boot/grub/grub.cfg.
+  * Перезагрузите компьютер и выньте установочный носитель.
+""" % user_name)
+
+
+def _part_start_sector(disk_dev, part):
+    """Возвращает стартовый сектор раздела по sfdisk -J."""
+    node = part_path(part)
+    data = json.loads(run(["sfdisk", "-J", disk_dev], capture=True).stdout)["partitiontable"]
+    for p in data.get("partitions", []) or []:
+        if p.get("node") == node:
+            return int(p["start"])
+    return None
+
+
+def _part_end_sector(disk_dev, part):
+    node = part_path(part)
+    data = json.loads(run(["sfdisk", "-J", disk_dev], capture=True).stdout)["partitiontable"]
+    for p in data.get("partitions", []) or []:
+        if p.get("node") == node:
+            return int(p["start"]) + int(p["size"])
+    return None
+
+
+def _part_number(part):
+    node = part_path(part)
+    m = re.search(r"(\d+)$", node)
+    return int(m.group(1)) if m else 0
+
+
+if __name__ == "__main__":
+    main()

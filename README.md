@@ -54,6 +54,7 @@ doublecolor-os/
     └── usr/
         ├── local/bin/
         │   ├── doublecolor-install         # установка на внутренний диск (archinstall)
+        │   ├── doublecolor-install-alongside  # установка рядом с Windows (UEFI)
         │   └── doublecolor-portable        # установка на USB + переносимый загрузчик
         └── share/doublecolor/
             ├── packages.txt                # список пакетов для установщиков
@@ -169,11 +170,46 @@ pacman -Sl multilib | head -3
 
 ## Установка на диск
 
-Одной командой с Live-образа:
+С Live-образа:
 
 ```bash
 sudo doublecolor-install
 ```
+
+Без ключей скрипт предлагает меню: **1) рядом с Windows (UEFI)** — установка на тот же
+диск без удаления Windows, **2) обычная установка** — запускает `archinstall`.
+
+### Установка рядом с Windows (UEFI)
+
+```bash
+sudo doublecolor-install --alongside-windows
+sudo doublecolor-install --alongside-windows --dry-run     # только показать план
+# ключи: --disk=/dev/nvme0n1 --root-gb=32 --user=doublecolor --yes --no-shrink
+```
+
+Что делает `doublecolor-install-alongside`:
+
+- находит Windows и её EFI-раздел (`EFI/Microsoft`), проверяет UEFI-загрузку и что
+  разделы диска не смонтированы;
+- ищет свободное неразмеченное место на том же диске (минимум 20 ГиБ, по умолчанию
+  создаётся раздел на 32 ГиБ);
+- если места мало — предлагает автоматически сжать NTFS-раздел Windows (`ntfsresize`)
+  и освободить нужный объём. Нужны полностью выключенная Windows (без Быстрого
+  запуска/гибернации), отключённый BitLocker и резервная копия;
+- создаёт один новый раздел ext4 с меткой `DELTACORE`; **EFI-раздел и разделы Windows
+  не форматируются и не удаляются**;
+- ставит пакеты (`pacstrap`), переносит конфигурацию и оформление DeltaCore OS,
+  создаёт пользователя `doublecolor` (пароль спрашивается при установке);
+- ставит GRUB в EFI-раздел как `EFI/DeltaCore` с записью `DeltaCore` в UEFI —
+  Windows Boot Manager не затирается;
+- генерирует меню GRUB с `os-prober`: **DeltaCore OS** (по умолчанию) и **Windows**.
+
+Ограничения: поддерживается UEFI-Windows (Legacy/CSM — нет), BitLocker на разделе
+Windows должен быть отключён, на EFI-разделе нужно не меньше 25 МиБ свободного места.
+Если Windows не появилась в меню после установки:
+`sudo os-prober && sudo grub-mkconfig -o /boot/grub/grub.cfg` (или UEFI Boot Menu).
+
+### Обычная установка (archinstall)
 
 Что происходит:
 
@@ -192,19 +228,12 @@ sudo doublecolor-install
 swap **не создавать** (ZRAM уже настроен), пользователь в группе `wheel`.
 Разметка на 20 ГБ: `/` — 12 ГБ, `/home` — 7 ГБ, ESP — 512 МБ.
 
-### Двойная загрузка с Windows
-
-Windows при этом не удаляется: в `archinstall` выберите установку на уже
-существующий или отдельно созданный раздел (место под DeltaCore OS можно
-освободить в «Управлении дисками» Windows), а не вариант с очисткой всего диска.
-Скрипт `doublecolor-install` после установки обновляет загрузчик:
-
-- в составе системы есть `os-prober`;
-- `/etc/grub.d/30_os-prober` включён, в `/etc/default/grub` задано
-  `GRUB_DISABLE_OS_PROBER=false` — Windows и другие системы появляются в меню
-  GRUB отдельными пунктами после `grub-mkconfig`;
-- пункт **DeltaCore OS** помечен `--id deltacore`, а `GRUB_DEFAULT=deltacore`,
-  поэтому Windows в меню не становится загрузкой по умолчанию.
+Для ручной двойной загрузки: в `archinstall` выберите существующий или отдельно
+созданный раздел (место можно освободить в «Управлении дисками» Windows), а не
+очистку всего диска. В составе системы есть `os-prober`, `/etc/grub.d/30_os-prober`
+включён, в `/etc/default/grub` заданы `GRUB_DISABLE_OS_PROBER=false` и
+`GRUB_DEFAULT=deltacore` — Windows появится в меню GRUB, но загрузкой по умолчанию
+останется DeltaCore OS.
 
 Если система уже установлена отдельно:
 

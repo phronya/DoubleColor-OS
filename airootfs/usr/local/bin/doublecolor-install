@@ -5,8 +5,10 @@ set -euo pipefail
 
 TARGET="/mnt"
 SKIP_INSTALL=0
+ALONGSIDE=0
 PACKAGES_FILE="/usr/share/doublecolor/packages.txt"
 LIVE_ONLY="mkinitcpio-archiso archiso squashfs-tools archinstall"
+ALONGSIDE_SCRIPT="/usr/local/bin/doublecolor-install-alongside"
 
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 die() { echo "ПРОИЗОШЛА ОШИБКА: $*" >&2; exit 1; }
@@ -15,11 +17,17 @@ usage() {
     cat <<'EOF'
 Использование: doublecolor-install [ключи]
 
-  --target=ПУТЬ     точка монтирования целевой системы (по умолчанию /mnt)
-  --skip-install    не запускать archinstall, только донастроить готовую систему
-  -h, --help        эта справка
+  --target=ПУТЬ          точка монтирования целевой системы (по умолчанию /mnt)
+  --alongside-windows    установить DeltaCore OS рядом с Windows (UEFI):
+                         найти Windows и EFI-раздел, при необходимости сжать NTFS,
+                         создать новый раздел ext4, поставить систему и GRUB
+                         с os-prober (пункты DeltaCore OS и Windows в меню)
+  --skip-install         не запускать archinstall, только донастроить готовую систему
+  -h, --help             эта справка
 
-Что делает:
+Без ключей предлагает меню из двух пунктов: рядом с Windows или обычная установка.
+
+Что делает обычная установка:
   1. запускает archinstall (ядро linux-zen, профиль minimal, ext4, без swap);
   2. переносит конфигурацию DeltaCore OS: /etc/skel, ZRAM, sysctl, журнал, локали,
      pacman.conf с multilib;
@@ -28,6 +36,22 @@ usage() {
      (Windows и другие системы подхватываются в меню GRUB через os-prober).
 EOF
 }
+
+ALONGSIDE_ARGS=()
+for arg in "$@"; do
+    if [ "$arg" = "--alongside-windows" ]; then
+        ALONGSIDE=1
+    else
+        ALONGSIDE_ARGS+=("$arg")
+    fi
+done
+
+if [ "$ALONGSIDE" -eq 1 ]; then
+    [ "$(id -u)" -eq 0 ] || die "нужен root: sudo doublecolor-install --alongside-windows"
+    command -v python3 >/dev/null 2>&1 || die "нет python3 (пакет python)"
+    [ -f "$ALONGSIDE_SCRIPT" ] || die "нет $ALONGSIDE_SCRIPT"
+    exec python3 "$ALONGSIDE_SCRIPT" "${ALONGSIDE_ARGS[@]}"
+fi
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -43,6 +67,24 @@ done
 command -v arch-chroot >/dev/null 2>&1 || \
     die "нет arch-chroot. Установите: pacman -S arch-install-scripts"
 [ -f "$PACKAGES_FILE" ] || die "нет списка пакетов: $PACKAGES_FILE"
+
+# ---------- выбор режима ----------
+if [ "$SKIP_INSTALL" -eq 0 ]; then
+    echo
+    echo "Как установить DeltaCore OS?"
+    echo "  1) рядом с Windows (UEFI): Windows не удаляется, свободное место или сжатие NTFS"
+    echo "  2) обычная установка на диск (archinstall)"
+    printf 'Выбор [1/2]: '
+    read -r mode_choice
+    case "$mode_choice" in
+        1)
+            command -v python3 >/dev/null 2>&1 || die "нет python3 (пакет python)"
+            [ -f "$ALONGSIDE_SCRIPT" ] || die "нет $ALONGSIDE_SCRIPT"
+            exec python3 "$ALONGSIDE_SCRIPT" --target="$TARGET"
+            ;;
+        *) ;;
+    esac
+fi
 
 # ---------- шаг 1: установка базовой системы ----------
 if [ "$SKIP_INSTALL" -eq 0 ]; then
