@@ -448,6 +448,10 @@ systemctl daemon-reload
 
 def install_grub():
     say("Загрузчик GRUB (UEFI, без перезаписи Windows Boot Manager)")
+    ensure_efivarfs()
+    nvram_backup = backup_nvram()
+    if nvram_backup:
+        info("записи UEFI сохранены: /root/.install-log/%s" % os.path.basename(nvram_backup))
     run(["arch-chroot", TARGET, "grub-install", "--target=x86_64-efi",
          "--efi-directory=/boot", "--bootloader-id=DeltaCore", "--recheck"])
     res = run(["arch-chroot", TARGET, "grub-mkconfig", "-o", "/boot/grub/grub.cfg"],
@@ -469,6 +473,55 @@ def install_grub():
         print("После первой загрузки выполните в DeltaCore OS:")
         print("  sudo os-prober && sudo grub-mkconfig -o /boot/grub/grub.cfg")
         print("Windows также остаётся доступной через UEFI Boot Menu (F12/F8).")
+
+
+def fmt_short(num):
+    if num >= 1024 ** 3:
+        return "%.1f ГиБ" % (num / (1024 ** 3))
+    return "%.0f МиБ" % (num / (1024 ** 2))
+
+
+def show_disk_layout(disk_obj, esp_part, win_parts):
+    say("Разделы диска %s" % part_path(disk_obj))
+    esp_node = part_path(esp_part)
+    win_nodes = {part_path(p) for p in win_parts}
+    for part in children_of(disk_obj):
+        node = part_path(part)
+        role = ""
+        if node == esp_node:
+            role = "EFI (Windows и DeltaCore)"
+        elif node in win_nodes:
+            role = "Windows"
+        print("   %-12s %10s  %-6s %s" % (
+            node, fmt_short(int(part.get("SIZE") or 0)),
+            part.get("FSTYPE") or "-", role))
+
+
+def ensure_efivarfs():
+    efivars = "/sys/firmware/efi/efivars"
+    if not os.path.isdir(efivars) or os.path.ismount(efivars):
+        return
+    res = subprocess.run(["mount", "-t", "efivarfs", "none", efivars],
+                         text=True, capture_output=True)
+    if res.returncode != 0:
+        info("не удалось смонтировать efivarfs: %s" % (res.stderr or "").strip())
+
+
+def backup_nvram():
+    if not command_exists("efibootmgr"):
+        return None
+    log_dir = os.path.join(TARGET, "root", ".install-log")
+    os.makedirs(log_dir, exist_ok=True)
+    path = os.path.join(log_dir, "NVRAM-%s.bak" % time.strftime("%Y%m%d"))
+    if os.path.exists(path):
+        return path
+    res = subprocess.run(["efibootmgr", "-v"], text=True, capture_output=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("# Boot variables:\n")
+        fh.write(res.stdout or "")
+        if res.stderr:
+            fh.write("\n# stderr:\n" + res.stderr)
+    return path
 
 
 def show_plan(disk_dev, esp_part, win_parts, gap, root_gib):
@@ -538,6 +591,7 @@ def main():
     info("диск: %s" % disk_dev)
     info("EFI Windows: %s" % part_path(esp_part))
     info("разделы Windows: %s" % ", ".join("%s (%s)" % (part_path(p), fmt_size(int(p["SIZE"]))) for p in win_parts))
+    show_disk_layout(disk_obj, esp_part, win_parts)
 
     # проверка, что разделы диска не смонтированы
     for part in children_of(disk_obj):

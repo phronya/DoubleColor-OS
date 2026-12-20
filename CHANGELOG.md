@@ -15,6 +15,9 @@
   через `ntfsresize`), создаёт новый раздел ext4 без форматирования EFI и разделов
   Windows, ставит систему и GRUB в `EFI/DeltaCore` с записью `DeltaCore` в UEFI и
   генерирует меню с `os-prober` (DeltaCore OS по умолчанию и Windows);
+- перед установкой GRUB установщик показывает таблицу разделов диска, монтирует
+  `efivarfs` и сохраняет резервную копию записей UEFI в
+  `/root/.install-log/NVRAM-ГГГГММДД.bak` (как в установщике ALT);
 - двойная загрузка с Windows: в список пакетов добавлен `os-prober`,
   `/etc/grub.d/30_os-prober` больше не отключается, в `/etc/default/grub`
   добавлен `GRUB_DISABLE_OS_PROBER=false` — Windows и другие системы

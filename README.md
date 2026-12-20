@@ -200,6 +200,8 @@ sudo doublecolor-install --alongside-windows --dry-run     # только пок
   не форматируются и не удаляются**;
 - ставит пакеты (`pacstrap`), переносит конфигурацию и оформление DeltaCore OS,
   создаёт пользователя `doublecolor` (пароль спрашивается при установке);
+- показывает таблицу разделов диска и перед установкой GRUB сохраняет копию записей
+  UEFI в `/root/.install-log/NVRAM-ГГГГММДД.bak`;
 - ставит GRUB в EFI-раздел как `EFI/DeltaCore` с записью `DeltaCore` в UEFI —
   Windows Boot Manager не затирается;
 - генерирует меню GRUB с `os-prober`: **DeltaCore OS** (по умолчанию) и **Windows**.
